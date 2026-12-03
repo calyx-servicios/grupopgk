@@ -477,3 +477,55 @@ class TestTimesheetControls(TransactionCase):
         self._create_timesheet(self.task, 0.5)
         self.task.stage_id = self.done_stage
         self.assertEqual(self.task.stage_id, self.done_stage)
+    def test_margin_requests_never_become_global_cap_requests(self):
+        """Margin approvals keep the cap and stay within the shared Margin."""
+        self._create_timesheet(self.task, 2.0)
+        first = self.env["project.task.hours.request"].create({
+            "task_id": self.task.id,
+            "segment": "development",
+            "requested_hours": 0.5,
+            "reason": "Development margin",
+        })
+        first.with_user(self.approver).action_approve()
+        self.assertTrue(first.margin_authorization)
+        self.assertEqual(self.task.hours_cap, 0.0)
+
+        self.task.stage_id = self.staging_stage
+        self._create_timesheet(self.task, 1.0)
+        second = self.env["project.task.hours.request"].create({
+            "task_id": self.task.id,
+            "segment": "deploy",
+            "requested_hours": 0.5,
+            "reason": "Deploy margin",
+        })
+        self.assertTrue(second.margin_authorization)
+        self.assertFalse(second.global_cap_request)
+        # A pending margin request does not block the other segments.
+        self.task.stage_id = self.test_stage
+        self._create_timesheet(self.task, 0.5)
+        second.with_user(self.approver).action_approve()
+        self.assertEqual(self.task.hours_cap, 0.0)
+        self.task.stage_id = self.staging_stage
+        self._create_timesheet(self.task, 0.5)
+
+        third = self.env["project.task.hours.request"].create({
+            "task_id": self.task.id,
+            "segment": "deploy",
+            "requested_hours": 0.1,
+            "reason": "Above the shared margin",
+        })
+        with self.assertRaises(UserError):
+            third.with_user(self.approver).action_approve()
+
+    def test_deploy_label_and_development_flag(self):
+        """Messages say Deploy and the legacy flag follows the task type."""
+        self.assertEqual(self.task._get_segment_label("deploy"), "Deploy")
+        self.assertTrue(self.task.development_card)
+        functional = self.env["project.task"].create({
+            "name": "Functional task",
+            "description": "Functional task without segment caps.",
+            "project_id": self.project.id,
+            "stage_id": self.functional_stage.id,
+            "task_type": "functional",
+        })
+        self.assertFalse(functional.development_card)
