@@ -5,6 +5,7 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tools import html2plaintext
 
 TESTING_OK_STAGE_NAME = "testing ok"
+TESTING_OK_STAGE_XMLID = "project_task_type_workflow.stage_testing_ok"
 
 
 def _plain_text(description):
@@ -59,13 +60,9 @@ class ProjectTask(models.Model):
         self._check_stage_change_requires_checklist(vals)
         if "description" in vals:
             new_text = _plain_text(vals.get("description"))
-            has_sale_line_field = "sale_line_id" in self._fields
             old_descriptions = {task.id: task.description for task in self}
             for task in self:
-                is_automated = has_sale_line_field and (
-                    task.sale_line_id or vals.get("sale_line_id")
-                )
-                if not is_automated and not new_text:
+                if not new_text and not task._is_generated_by_sale_line():
                     raise ValidationError(_(
                         "Debe cargar la Descripción (Contexto + Qué hay que "
                         "desarrollar) para poder guardar la tarea."
@@ -78,13 +75,35 @@ class ProjectTask(models.Model):
             return result
         return super().write(vals)
 
+    def _is_generated_by_sale_line(self):
+        """Return whether the sale line created this task.
+
+        Every task of a sold project inherits the project's sale line, so only
+        the task the line points to (e.g. the Calyx root) is exempt.
+        """
+        self.ensure_one()
+        if "sale_line_id" not in self._fields:
+            return False
+        sale_line = self.sudo().sale_line_id
+        return bool(
+            sale_line
+            and "task_id" in sale_line._fields
+            and sale_line.task_id == self
+        )
+
     def _check_stage_change_requires_checklist(self, vals):
-        # Stages are configured per project in the database (no fixed xml id), so we
-        # match "Testing OK" by name; completing the checklist never auto-moves the task.
+        # Match the canonical workflow stage by xmlid (survives renames) and any
+        # other stage by name; completing the checklist never auto-moves the task.
         if not vals.get("stage_id"):
             return
         target_stage = self.env["project.task.type"].browse(vals["stage_id"])
-        if _normalize_stage_name(target_stage.name) != TESTING_OK_STAGE_NAME:
+        canonical_stage = self.env.ref(
+            TESTING_OK_STAGE_XMLID, raise_if_not_found=False
+        )
+        is_testing_ok = (
+            bool(canonical_stage) and target_stage == canonical_stage
+        ) or _normalize_stage_name(target_stage.name) == TESTING_OK_STAGE_NAME
+        if not is_testing_ok:
             return
         blocked = self.filtered(
             lambda task: task.stage_id.id != target_stage.id
@@ -92,9 +111,9 @@ class ProjectTask(models.Model):
         )
         if blocked:
             raise UserError(_(
-                "No se puede mover a la etapa \"Testing OK\" sin validar el 100%% "
+                "No se puede mover a la etapa \"%s\" sin validar el 100%% "
                 "del checklist de Criterio de aceptación: %s"
-            ) % ", ".join(blocked.mapped("name")))
+            ) % (target_stage.name, ", ".join(blocked.mapped("name"))))
 
     def _log_description_change(self, old_description, new_description):
         self.ensure_one()
