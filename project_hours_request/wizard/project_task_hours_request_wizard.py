@@ -12,6 +12,7 @@ class ProjectTaskHoursRequestWizard(models.TransientModel):
         string="Tarea",
         comodel_name="project.task",
         required=True,
+        domain=[('parent_id', '=', False)],
     )
     segment = fields.Selection(
         selection=[
@@ -47,6 +48,11 @@ class ProjectTaskHoursRequestWizard(models.TransientModel):
     def action_confirm(self):
         """Create and open the additional-hours request."""
         self.ensure_one()
+        if self.task_id.parent_id:
+            raise UserError(_(
+                "Las horas adicionales solo pueden solicitarse desde la "
+                "tarea padre."
+            ))
         if not self.task_id.can_request_additional_hours:
             raise UserError(_(
                 "La tarea no tiene habilitada la solicitud de horas."

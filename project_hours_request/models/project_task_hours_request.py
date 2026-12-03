@@ -161,25 +161,12 @@ class ProjectTaskHoursRequest(models.Model):
                     raise UserError(_(
                         "UAT/Soporte no admite ampliaciones de otras bolsas."
                     ))
-                if task._uses_segment_margin():
-                    segment = vals.get("segment") or "development"
-                    if (
-                        task._get_consumed_hours(segment)
-                        < task._get_planned_hours(segment)
-                    ):
-                        raise UserError(_(
-                            "El tope planificado de %s todavía no fue "
-                            "alcanzado."
-                        ) % task._get_segment_label(segment))
-                    vals["global_cap_request"] = False
-                    vals["margin_authorization"] = True
-                    vals["segment"] = segment
-                elif task.parent_id:
+                if task.parent_id:
                     raise UserError(_(
                         "Las horas adicionales solo pueden solicitarse desde "
                         "la tarea padre."
                     ))
-                elif task.hours_cap > 0 or task.task_type == "functional":
+                if task.hours_cap > 0 or task.task_type == "functional":
                     consumed = task._get_budget_consumed_hours()
                     if float_compare(
                         consumed,
@@ -197,10 +184,23 @@ class ProjectTaskHoursRequest(models.Model):
                     vals["margin_authorization"] = False
                     vals["segment"] = vals.get("segment") or False
                 else:
-                    raise UserError(_(
-                        "Las horas de margen solo se autorizan en "
-                        "tarjetas de Desarrollo."
-                    ))
+                    segment = vals.get("segment") or "development"
+                    if task.task_type != "development":
+                        raise UserError(_(
+                            "Las horas de margen solo se autorizan en "
+                            "tarjetas de Desarrollo."
+                        ))
+                    if (
+                        task._get_consumed_hours(segment)
+                        < task._get_planned_hours(segment)
+                    ):
+                        raise UserError(_(
+                            "El tope planificado de %s todavía no fue "
+                            "alcanzado."
+                        ) % task._get_segment_label(segment))
+                    vals["global_cap_request"] = False
+                    vals["margin_authorization"] = True
+                    vals["segment"] = segment
                 vals["previous_hours_cap"] = task.hours_cap
         records = super().create(vals_list)
         contratos_group = self.env.ref(
@@ -287,28 +287,17 @@ class ProjectTaskHoursRequest(models.Model):
                     raise UserError(_(
                         "La solicitud supera las horas de Margen disponibles."
                     ))
-            # Margin is enabled per segment by _get_approved_margin_hours();
-            # only global requests extend the task's hours cap.
-            if rec.global_cap_request:
-                rec.task_id.hours_cap += rec.requested_hours
+            rec.task_id.hours_cap += rec.requested_hours
             rec.with_context(hours_request_workflow=True).write({
                 "state": "approved",
                 "approved_by": self.env.user.id,
                 "approval_date": fields.Datetime.now(),
             })
-            if rec.global_cap_request:
-                body = _(
+            rec.message_post(
+                body=_(
                     "Solicitud aprobada. Nuevo tope de horas: %s hs."
                 ) % rec.task_id.hours_cap
-            else:
-                body = _(
-                    "Solicitud aprobada. Margen habilitado en %(segment)s: "
-                    "+%(hours)s hs."
-                ) % {
-                    "segment": rec.task_id._get_segment_label(rec.segment),
-                    "hours": rec.requested_hours,
-                }
-            rec.message_post(body=body)
+            )
 
     def action_reject(self):
         for rec in self:

@@ -23,10 +23,6 @@ class ProjectTask(models.Model):
 
     development_card = fields.Boolean(
         string="Tarjeta de Desarrollo",
-        compute="_compute_development_card",
-        store=True,
-        help="Se calcula desde el tipo de tarea: las tareas de Desarrollo "
-             "aplican los topes por tramo y el Margen.",
     )
     estimated_dev_hours = fields.Float(
         string="Horas Estimadas Dev",
@@ -100,17 +96,13 @@ class ProjectTask(models.Model):
         return sum(lines.mapped("unit_amount"))
 
     def _get_global_hours_cap_root(self):
-        """Return the configured non-hierarchy root governing this task.
-
-        Ancestors can be hidden by record rules for restricted users, so the
-        walk and the returned root use sudo. Callers must only read from it.
-        """
+        """Return the configured non-hierarchy root governing this task."""
         self.ensure_one()
-        root = self.sudo()
+        root = self
         while root.parent_id:
             root = root.parent_id
         if "config_level" in root._fields and root.config_level:
-            return self.env["project.task"].sudo()
+            return self.env["project.task"]
         margin_approval = root.hours_request_ids.filtered(
             lambda request: (
                 request.state == "approved"
@@ -119,21 +111,18 @@ class ProjectTask(models.Model):
             )
         )
         global_approval = root.hours_request_ids.filtered(
-            lambda request: (
-                request.state == "approved" and request.global_cap_request
-            )
+            lambda request: request.global_cap_request
         )
-        # Margin approvals before 15.0.1.2.6 raised hours_cap; those tasks
-        # stay governed by segment caps.
+        # Margin approvals raise hours_cap but are governed by segment caps.
         if (
             root.task_type == "development"
             and margin_approval
             and not global_approval
         ):
-            return self.env["project.task"].sudo()
+            return self.env["project.task"]
         if root.hours_cap > 0 or root.task_type == "functional":
             return root
-        return self.env["project.task"].sudo()
+        return self.env["project.task"]
 
     def _get_approved_margin_hours(self, segment):
         """Return approved margin allocated to a segment."""
@@ -150,12 +139,11 @@ class ProjectTask(models.Model):
     @api.model
     def _get_segment_label(self, segment):
         """Return the user-facing label for a segment."""
-        # Plain labels: a translated "Deploy" source is rendered "Desplegar".
         labels = {
-            "development": "Desarrollo",
-            "deploy": "Deploy",
-            "functional_test": "Funcional Pruebas",
-            "uat_support": "UAT/Soporte",
+            "development": _("Desarrollo"),
+            "deploy": _("Deploy"),
+            "functional_test": _("Funcional Pruebas"),
+            "uat_support": _("UAT/Soporte"),
         }
         return labels[segment]
 
@@ -181,60 +169,17 @@ class ProjectTask(models.Model):
         for rec in self:
             rec.hours_request_count = len(rec.hours_request_ids)
 
-    @api.depends(
-        "parent_id", "task_type", "hours_cap", "estimated_dev_hours",
-        "estimated_deploy_hours", "estimated_functional_test_hours",
-        "margin_hours",
-    )
+    @api.depends("parent_id", "task_type", "hours_cap")
     def _compute_can_request_additional_hours(self):
-        """Show margin requests on Development tasks and cap requests on roots."""
+        """Show requests on root tasks eligible for either cap workflow."""
         for task in self:
             task.can_request_additional_hours = bool(
-                task._uses_segment_margin()
-                or (
-                    not task.parent_id
-                    and (
-                        task.hours_cap > 0
-                        or task.task_type in ("development", "functional")
-                    )
+                not task.parent_id
+                and (
+                    task.hours_cap > 0
+                    or task.task_type in ("development", "functional")
                 )
             )
-
-    @api.depends("task_type")
-    def _compute_development_card(self):
-        """Derive the legacy Development flag from the task type."""
-        for task in self:
-            task.development_card = task.task_type == "development"
-
-    def _uses_segment_margin(self):
-        """Return whether additional hours come from the segment Margin.
-
-        Development tasks with segment planning (or without a cap of their
-        own) request Margin, also as hierarchy N4. Calyx roots, hierarchy
-        levels 1-3 and capped roots without segments extend the global cap;
-        other subtasks keep requesting from their parent.
-        """
-        self.ensure_one()
-        if self.task_type != "development":
-            return False
-        if "is_calyx_sale_root" in self._fields and self.is_calyx_sale_root:
-            return False
-        config_level = (
-            self.config_level if "config_level" in self._fields else 0
-        )
-        if config_level in (1, 2, 3):
-            return False
-        if self.parent_id and config_level != 4:
-            return False
-        has_segment_plan = any(
-            self[field_name]
-            for field_name in (
-                self.ESTIMATED_HOURS_FIELDS - {"estimated_uat_support_hours"}
-            )
-        )
-        return has_segment_plan or float_compare(
-            self.hours_cap, 0.0, precision_digits=2,
-        ) <= 0
 
     def _sync_estimated_hours_from_children(self):
         """Update parent estimates with the sum of their subtasks."""

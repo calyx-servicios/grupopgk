@@ -69,11 +69,14 @@ class AccountAnalyticLine(models.Model):
     def _validate_development_caps(self):
         """Ensure consumed hours do not exceed planned plus approved margin."""
         self.mapped("task_id")._validate_uat_hours()
-        # Hierarchy N4 tasks keep both segment caps and hierarchy caps.
         development_tasks = self.mapped("task_id").filtered(
             lambda task: (
                 task.task_type == "development"
                 and not task._get_global_hours_cap_root()
+                and not (
+                    "config_level" in task._fields
+                    and task.config_level
+                )
             )
         )
         for task in development_tasks:
