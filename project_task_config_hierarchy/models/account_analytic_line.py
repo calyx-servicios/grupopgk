@@ -39,7 +39,7 @@ class AccountAnalyticLine(models.Model):
                     "La carga supera el tope global de %(cap)s hs "
                     "(consumido: %(consumed)s hs)."
                 ) % {"cap": root.hours_cap, "consumed": consumed})
-            level_three = self.env["project.task"].sudo().search([
+            level_three = self.env["project.task"].search([
                 ("id", "child_of", root.id),
                 ("config_level", "=", 3),
             ])
@@ -61,9 +61,7 @@ class AccountAnalyticLine(models.Model):
 
     def _check_configuration_timesheet_targets(self, tasks):
         """Reject timesheets on the non-chargeable levels two and three."""
-        blocked = tasks.sudo().filtered(
-            lambda task: task.config_level in (2, 3)
-        )
+        blocked = tasks.filtered(lambda task: task.config_level in (2, 3))
         if blocked:
             raise UserError(_(
                 "Las horas solo se pueden cargar en subtareas de nivel 4 de "

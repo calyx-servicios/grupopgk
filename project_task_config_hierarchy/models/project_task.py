@@ -46,17 +46,12 @@ class ProjectTask(models.Model):
                 task.config_available_hours = 0.0
 
     def _get_configuration_root(self):
-        """Return the Calyx root task containing this task, if any.
-
-        Ancestors can be hidden by record rules (restricted Funcional and
-        Developer users only see their own tasks), so the walk and the
-        returned root use sudo. Callers must only read from it.
-        """
+        """Return the Calyx root task containing this task, if any."""
         self.ensure_one()
-        task = self.sudo()
+        task = self
         while task and not task.is_calyx_sale_root:
             task = task.parent_id
-        return task or self.env["project.task"].sudo()
+        return task or self.env["project.task"]
 
     def _is_configuration_manager(self, project):
         """Check project PM or project-manager group membership."""
@@ -127,10 +122,9 @@ class ProjectTask(models.Model):
             roots = self.env["project.task"]
             for task in self:
                 roots |= task._get_configuration_root()
-            Line = self.env["account.analytic.line"].sudo()
-            lines = Line.search([
+            lines = self.env["account.analytic.line"].search([
                 ("task_id", "child_of", roots.ids),
-            ]) if roots else Line
+            ]) if roots else self.env["account.analytic.line"]
             lines._validate_configuration_caps()
         return result
 
