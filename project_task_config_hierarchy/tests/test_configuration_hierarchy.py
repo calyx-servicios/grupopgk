@@ -92,13 +92,13 @@ class TestConfigurationHierarchy(TransactionCase):
         )
         return module, activity, functional
 
-    def _create_timesheet(self, task, hours):
-        """Create a worker timesheet line on a hierarchy task."""
+    def _create_timesheet(self, task, hours, user=None, employee=None):
+        """Create a timesheet line on a hierarchy task, by default as worker."""
         values = {
             "name": "Functional configuration work",
             "project_id": self.project.id,
             "task_id": task.id,
-            "employee_id": self.employee.id,
+            "employee_id": (employee or self.employee).id,
             "unit_amount": hours,
         }
         if "hour_type_id" in self.env["account.analytic.line"]._fields:
@@ -109,7 +109,7 @@ class TestConfigurationHierarchy(TransactionCase):
                 "activity_date": fields.Date.today(),
             })
         return self.env["account.analytic.line"].with_user(
-            self.worker
+            user or self.worker
         ).create(values)
 
     def test_root_builds_four_levels_and_rejects_level_five(self):
@@ -169,3 +169,86 @@ class TestConfigurationHierarchy(TransactionCase):
         self._create_timesheet(child, 0.5)
         self.root.stage_id = self.done_stage
         self.assertEqual(self.root.stage_id, self.done_stage)
+    def test_restricted_user_charges_level_four_without_seeing_ancestors(self):
+        """Hidden ancestors must not block a restricted user's own N4 task."""
+        restricted_group = self.env["res.groups"].create({
+            "name": "Restricted task access (test)",
+        })
+        # Same global rule as project_restricted_task_access, keyed by group id.
+        self.env["ir.rule"].create({
+            "name": "Restricted tasks (test)",
+            "model_id": self.env.ref("project.model_project_task").id,
+            "domain_force": (
+                "['|', ('user_ids', 'in', user.id), "
+                "('create_uid', '=', user.id)] "
+                "if %d in user.groups_id.ids else [(1, '=', 1)]"
+            ) % restricted_group.id,
+        })
+        restricted = new_test_user(
+            self.env,
+            login="config_hierarchy_restricted",
+            groups=(
+                "project.group_project_user,"
+                "hr_timesheet.group_hr_timesheet_user,hr.group_hr_user"
+            ),
+        )
+        restricted.groups_id = [(4, restricted_group.id)]
+        restricted_employee = self.env["hr.employee"].create({
+            "name": "Restricted Configuration Worker",
+            "user_id": restricted.id,
+        })
+        module, activity, functional = self._create_branch("R", cap=2.0)
+        functional.user_ids = [(6, 0, restricted.ids)]
+        self.env["project.task"].invalidate_cache()
+
+        as_restricted = functional.with_user(restricted)
+        self.assertEqual(as_restricted.config_available_hours, 4.0)
+        line = self._create_timesheet(
+            functional, 0.5, user=restricted, employee=restricted_employee,
+        )
+        self.assertEqual(line.task_id, functional)
+        self.assertEqual(self.root._get_budget_consumed_hours(), 0.5)
+        for hidden in (module, activity, self.root):
+            with self.assertRaises(AccessError):
+                hidden.with_user(restricted).read(["name"])
+
+    def test_development_level_four_keeps_segment_caps_and_margin(self):
+        """A Development N4 applies segment caps, Margin and hierarchy caps."""
+        dev_stage = self.env["project.task.type"].create({
+            "name": "Desarrollo",
+            "timesheet_stage_type": "development",
+            "task_type_scope": "development",
+            "workflow_allow_technical_leader": True,
+            "project_ids": [(6, 0, self.project.ids)],
+        })
+        module = self._create_task("Módulo Dev", parent_id=self.root.id)
+        activity = self._create_task(
+            "Actividad Dev", parent_id=module.id, hours_cap=3.0,
+        )
+        development = self._create_task(
+            "Tarea Dev N4",
+            parent_id=activity.id,
+            task_type="development",
+            stage_id=dev_stage.id,
+            estimated_dev_hours=1.0,
+            margin_hours=1.0,
+        )
+        self.assertEqual(development.config_level, 4)
+        self.assertTrue(development.can_request_additional_hours)
+
+        self._create_timesheet(development, 1.0)
+        with self.assertRaises(UserError):
+            self._create_timesheet(development, 0.5)
+
+        request = self.env["project.task.hours.request"].create({
+            "task_id": development.id,
+            "segment": "development",
+            "requested_hours": 0.5,
+            "reason": "Margen de Desarrollo en la N4",
+        })
+        self.assertTrue(request.margin_authorization)
+        request.with_user(self.approver).action_approve()
+        self.assertEqual(self.root.hours_cap, 4.0)
+        self._create_timesheet(development, 0.5)
+        with self.assertRaises(UserError):
+            self._create_timesheet(development, 0.5)
