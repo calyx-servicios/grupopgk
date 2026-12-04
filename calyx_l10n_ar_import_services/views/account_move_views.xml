@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_move_form_import_services" model="ir.ui.view">
+        <field name="name">account.move.form.import.services</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@id='other_tab']" position="after">
+                <field name="l10n_ar_is_import_service" invisible="1"/>
+                <page string="Importación de servicios" name="l10n_ar_import_services"
+                      attrs="{'invisible': [('l10n_ar_is_import_service', '=', False)]}">
+                    <group>
+                        <group string="Comprobante">
+                            <field name="l10n_ar_impo_serv_doc_type"/>
+                            <field name="l10n_ar_impo_serv_description"
+                                   attrs="{'invisible': [('l10n_ar_impo_serv_doc_type', '!=', '3')]}"/>
+                            <field name="l10n_ar_impo_serv_vat_rate"/>
+                        </group>
+                        <group string="Ingreso del IVA">
+                            <field name="company_currency_id" invisible="1"/>
+                            <field name="l10n_ar_impo_serv_tax_date"/>
+                            <field name="l10n_ar_impo_serv_tax_amount"/>
+                            <field name="l10n_ar_impo_serv_computable_amount"/>
+                            <field name="l10n_ar_impo_serv_payment_ref"/>
+                            <field name="l10n_ar_impo_serv_payment_entity_vat"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="account_vat_ledger_form_import_services" model="ir.ui.view">
+        <field name="name">account.vat.ledger.form.import.services</field>
+        <field name="model">account.vat.ledger</field>
+        <field name="inherit_id" ref="l10n_ar_reports.account_vat_ledger_form"/>
+        <field name="arch" type="xml">
+            <button name="compute_txt_data" position="after">
+                <button name="compute_import_services_txt" type="object"
+                        string="Generar TXT Importación de Servicios"
+                        attrs="{'invisible': ['|', ('type', '!=', 'purchase'), ('state', '!=', 'draft')]}"/>
+            </button>
+            <field name="import_aliquots_filename" position="after">
+                <field name="import_services_filename" invisible="1"/>
+            </field>
+            <field name="import_aliquots_file" position="after">
+                <field name="import_services_file" filename="import_services_filename"
+                       attrs="{'invisible': [('type', '!=', 'purchase')]}"/>
+            </field>
+            <field name="REGINFO_CV_COMPRAS_IMPORTACIONES" position="after">
+                <field name="REGINFO_CV_COMPRAS_IMPO_SERVICIOS"
+                       attrs="{'invisible': [('type', '!=', 'purchase')]}"/>
+            </field>
+        </field>
+    </record>
+</odoo>
