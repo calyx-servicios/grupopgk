@@ -5,7 +5,10 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools.float_utils import float_compare
 
 from .quoter_chatter import quoter_chatter_collect_changes, quoter_chatter_should_log
-from .quoter_sale_order_workflow import QUOTER_WORKFLOW_APROBADOR_BLOCK_FIELDS
+from .quoter_sale_order_workflow import (
+    QUOTER_WORKFLOW_APROBADOR_BLOCK_FIELDS,
+    QUOTER_WORKFLOW_MANAGER_EDITABLE_STATES,
+)
 
 
 class QuoterSaleOrderArea(models.Model):
@@ -62,7 +65,16 @@ class QuoterSaleOrderArea(models.Model):
         comodel_name="res.users",
         string="Gerente Responsable",
         copy=False,
-        help="Gerente responsable de esta área en la cotización (independiente por área).",
+        index=True,
+        help="Gerente responsable de esta área en la cotización (independiente por área). "
+        "Por defecto es el usuario que creó la pestaña del área; se puede cambiar hasta "
+        "que la cotización pasa a Aprobada Interna.",
+    )
+    manager_editable = fields.Boolean(
+        string="Gerente editable",
+        compute="_compute_manager_editable",
+        help="El Gerente Responsable puede modificarse en En Elaboración (perfil Cotizador) "
+        "y en En Aprobación (socio aprobador). Desde Aprobada Interna queda bloqueado.",
     )
     manager_required = fields.Boolean(
         string="Gerente obligatorio",
@@ -160,12 +172,70 @@ class QuoterSaleOrderArea(models.Model):
             and self.state != "cancel"
         )
 
-    @api.depends("order_id.is_quotation", "state", "block_editable")
+    @api.depends("order_id.is_quotation", "state", "manager_editable")
     def _compute_manager_required(self):
         for rec in self:
             rec.manager_required = bool(
-                rec._quoter_manager_is_mandatory() and rec.block_editable
+                rec._quoter_manager_is_mandatory() and rec.manager_editable
             )
+
+    def _quoter_manager_can_edit(self):
+        """True si el usuario actual puede cambiar el Gerente Responsable.
+
+        - Bloque cancelado: nunca.
+        - Pedido sin guardar o que no es cotización: sigue la edición general del bloque.
+        - «En Elaboración»: quien puede editar el contenido (perfil Cotizador).
+        - «En Aprobación»: el Socio asignado con perfil Aprobador.
+        - «Aprobada Interna» y posteriores: bloqueado para todos.
+        """
+        self.ensure_one()
+        if self.state == "cancel":
+            return False
+        order = self.order_id
+        if not order or not order.is_quotation or not isinstance(order.id, int):
+            return bool(self.block_editable)
+        wf = order.quoter_workflow_state or "en_preparacion"
+        if wf not in QUOTER_WORKFLOW_MANAGER_EDITABLE_STATES:
+            return False
+        if wf == "en_preparacion":
+            return bool(order._quoter_workflow_can_edit_content())
+        return bool(order._quoter_user_is_assigned_approver())
+
+    @api.depends(
+        "state",
+        "block_editable",
+        "order_id.is_quotation",
+        "order_id.quoter_workflow_state",
+    )
+    def _compute_manager_editable(self):
+        for rec in self:
+            rec.manager_editable = rec._quoter_manager_can_edit()
+
+    @api.model
+    def _quoter_vals_with_default_manager(self, vals):
+        """Devuelve ``vals`` con el Gerente Responsable por defecto si no viene informado."""
+        vals = dict(vals or {})
+        if "manager_id" in vals or "default_manager_id" in self.env.context:
+            return vals
+        area = self.env["quoter.professional.area"].browse(vals.get("area_id"))
+        vals["manager_id"] = self._quoter_default_manager_for_area(area).id or False
+        return vals
+
+    @api.model
+    def _quoter_default_manager_for_area(self, area):
+        """Gerente por defecto de una pestaña nueva = usuario que la crea.
+
+        Solo si es un usuario interno activo y, cuando el área tiene grupo de seguridad,
+        pertenece a ese grupo (las mismas condiciones que el dominio del campo). Si no
+        cumple, la pestaña queda sin gerente y debe completarse antes de pasar a aprobación.
+        """
+        user = self.env.user
+        if not user or user.share or not user.active or user._is_public():
+            return self.env["res.users"]
+        group = area.group_id if area else False
+        if group and group not in user.groups_id:
+            return self.env["res.users"]
+        return user
 
     def _quoter_check_manager_required(self):
         """Valida que los bloques activos tengan Gerente Responsable."""
@@ -988,9 +1058,11 @@ class QuoterSaleOrderArea(models.Model):
                 wf_vals.pop("order_line_ids", None)
                 if wf_vals and not order._quoter_workflow_can_edit_content():
                     if not (
-                        order.quoter_workflow_state in ("en_aprobacion", "aprobado_interno")
-                        and order._quoter_user_is_aprobador_profile()
-                        and set(wf_vals.keys()).issubset(QUOTER_WORKFLOW_APROBADOR_BLOCK_FIELDS)
+                        order.quoter_workflow_state == "en_aprobacion"
+                        and order._quoter_user_is_assigned_approver()
+                        and set(wf_vals.keys()).issubset(
+                            QUOTER_WORKFLOW_APROBADOR_BLOCK_FIELDS
+                        )
                     ):
                         raise AccessError(
                             _(
@@ -1003,6 +1075,27 @@ class QuoterSaleOrderArea(models.Model):
                                 ),
                             )
                         )
+        if "manager_id" in vals and not self.env.context.get("quoter_workflow_transition"):
+            new_manager = vals.get("manager_id") or False
+            for rec in self:
+                if (rec.manager_id.id or False) == new_manager:
+                    continue
+                if not rec._quoter_manager_can_edit():
+                    order = rec.order_id
+                    raise AccessError(
+                        _(
+                            "No se puede modificar el Gerente Responsable del área «%(area)s» "
+                            "con la cotización en estado «%(state)s»."
+                        )
+                        % {
+                            "area": rec.area_id.display_name,
+                            "state": order._quoter_workflow_state_label(
+                                order.quoter_workflow_state
+                            )
+                            if order
+                            else "",
+                        }
+                    )
         if "complexity_level_id" in vals:
             for rec in self:
                 if (
@@ -1234,6 +1327,9 @@ class QuoterSaleOrderArea(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        # La pestaña nace con el usuario que la crea como Gerente Responsable.
+        # Se arma una lista nueva porque el bucle siguiente trabaja sobre copias.
+        vals_list = [self._quoter_vals_with_default_manager(v) for v in vals_list]
         pending_line_commands = []
         for vals in vals_list:
             vals = dict(vals or {})

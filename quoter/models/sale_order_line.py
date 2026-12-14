@@ -2165,7 +2165,7 @@ class SaleOrderLine(models.Model):
 
     def _quoter_workflow_content_edit_blocked(self):
         """True si esta línea pertenece a una cotización cuyo contenido el usuario no puede
-        editar (p. ej. Aprobador en «En aprobación»/«Aprobado interno»).
+        editar (p. ej. socio aprobador en «En Aprobación»).
 
         Los persist-batch que dispara el cliente (horas/volumen/precio) deben SALTAR estas
         líneas en lugar de intentar escribir: ese perfil no puede editar ese contenido, y el
