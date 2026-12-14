@@ -261,6 +261,7 @@
                                 <field name="selectable_product_ids" invisible="1"/>
                                 <field name="manager_selectable_user_ids" invisible="1"/>
                                 <field name="manager_required" invisible="1"/>
+                                <field name="manager_editable" invisible="1"/>
                                 <field name="quoter_user_is_assigned_manager" invisible="1"/>
                                 <field name="quoter_user_is_assigned_partner" invisible="1"/>
                                 <group string="Cotización por área">
@@ -270,7 +271,7 @@
                                                string="Gerente Responsable"
                                                domain="[('id', 'in', manager_selectable_user_ids), ('share', '=', False), ('active', '=', True)]"
                                                options="{'no_create': True, 'no_open': True}"
-                                               attrs="{'readonly': [('block_editable', '=', False)], 'required': [('manager_required', '=', True)]}"/>
+                                               attrs="{'readonly': [('manager_editable', '=', False)], 'required': [('manager_required', '=', True)]}"/>
                                         <field name="labor_agreement_ids"
                                                widget="many2many_tags"
                                                options="{'no_create': True, 'no_open': True}"
@@ -445,6 +446,7 @@
                 <field name="is_quotation" invisible="1"/>
                 <field name="date_order" string="Fecha de cotización" optional="show"/>
                 <field name="quoter_area_ids" widget="many2many_tags" optional="show"/>
+                <field name="quoter_area_manager_ids" widget="many2many_tags" optional="show"/>
             </xpath>
         </field>
     </record>
@@ -457,6 +459,13 @@
             <xpath expr="//search" position="inside">
                 <field name="quoter_primary_area_id" string="Área"/>
                 <field name="quoter_primary_complexity_level_id" string="Complejidad"/>
+                <field name="quoter_area_manager_ids" string="Gerente de área"/>
+                <filter name="quoter_my_area_manager"
+                        string="Soy gerente de un área"
+                        domain="[('quoter_area_manager_ids', 'in', [uid])]"/>
+                <filter name="quoter_area_without_manager"
+                        string="Área sin gerente"
+                        domain="[('quoter_has_area_without_manager', '=', True)]"/>
                 <filter name="quoter_group_area"
                         string="Área"
                         context="{'group_by': 'quoter_primary_area_id'}"/>

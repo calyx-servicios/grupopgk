@@ -195,6 +195,8 @@ class SaleOrder(models.Model):
         self.ensure_one()
         if self.env.su:
             return
+        # Estado y perfil (definidos en el flujo de la cotización).
+        super()._check_quoter_partner_adjustment_write_access()
         if not self.env.user.has_group("quoter.group_quoter_partner"):
             raise UserError(
                 _("Solo usuarios del grupo Quoter - Socio pueden editar el porcentaje de descuento o recargo por área.")
@@ -315,6 +317,19 @@ class SaleOrder(models.Model):
         inverse_name="order_id",
         string="Bloques cotizador por área",
         copy=True,
+    )
+    quoter_area_manager_ids = fields.Many2many(
+        comodel_name="res.users",
+        string="Gerentes de área",
+        compute="_compute_quoter_area_manager_ids",
+        search="_search_quoter_area_manager_ids",
+        help="Gerentes Responsables de las pestañas de área de la cotización.",
+    )
+    quoter_has_area_without_manager = fields.Boolean(
+        string="Área sin gerente",
+        compute="_compute_quoter_area_manager_ids",
+        search="_search_quoter_has_area_without_manager",
+        help="Alguna pestaña de área activa no tiene Gerente Responsable.",
     )
     # Solo UI (pestaña / JS): datos reales viven en quoter.sale.order.area.
     quoter_primary_tab_area_name = fields.Char(
@@ -1134,6 +1149,9 @@ class SaleOrder(models.Model):
             merged = self._add_missing_default_values(dict(vals or {}))
             vals.clear()
             vals.update(merged)
+            # Toda cotización nace En Elaboración: el estado solo avanza con el flujo.
+            if not self.env.su:
+                vals["quoter_workflow_state"] = "en_preparacion"
             self._quoter_prepare_vals_for_create(vals)
             self._quoter_guard_quotation_name_before_sale_create(vals)
             self._quoter_apply_default_sales_setup(vals)
@@ -1162,6 +1180,8 @@ class SaleOrder(models.Model):
 
     def write(self, vals):
         self._check_quoter_responsibles_write_access(vals)
+        if vals:
+            self._quoter_workflow_check_state_change(vals)
         if vals:
             # El Aprobador (socio asignado) en estados de aprobación solo puede cambiar
             # Descuento %/Recargo %: descartamos el ruido del cliente (note, internal_notes,
@@ -1616,6 +1636,31 @@ class SaleOrder(models.Model):
         vals["order_line"] = new_cmds
         return vals
 
+    @api.depends("quoter_area_block_ids.manager_id", "quoter_area_block_ids.state")
+    def _compute_quoter_area_manager_ids(self):
+        for order in self:
+            active_blocks = order.quoter_area_block_ids.filtered(
+                lambda b: b.state != "cancel"
+            )
+            order.quoter_area_manager_ids = active_blocks.mapped("manager_id")
+            order.quoter_has_area_without_manager = any(
+                not b.manager_id for b in active_blocks
+            )
+
+    @api.model
+    def _search_quoter_area_manager_ids(self, operator, value):
+        return [("quoter_area_block_ids.manager_id", operator, value)]
+
+    @api.model
+    def _search_quoter_has_area_without_manager(self, operator, value):
+        if operator not in ("=", "!="):
+            raise UserError(_("Operador no soportado para «Área sin gerente»."))
+        blocks = self.env["quoter.sale.order.area"].search(
+            [("manager_id", "=", False), ("state", "!=", "cancel")]
+        )
+        positive = bool(value) == (operator == "=")
+        return [("id", "in" if positive else "not in", blocks.mapped("order_id").ids)]
+
     def _sync_quoter_area_blocks(self):
         Block = self.env["quoter.sale.order.area"]
         for order in self:
@@ -1695,7 +1740,7 @@ class SaleOrder(models.Model):
         """Perfil Cotizador: al confirmar, cierra las áreas que quedaron abiertas.
 
         Se usa el contexto de transición porque el cierre es parte de la confirmación y
-        la cotización puede ya no estar En preparación. Si algún bloque no tiene Gerente
+        la cotización puede ya no estar En Elaboración. Si algún bloque no tiene Gerente
         Responsable, ``action_quoter_publish`` corta la confirmación con el error
         correspondiente.
         """
@@ -1731,7 +1776,7 @@ class SaleOrder(models.Model):
         orders = self
         if self._quoter_user_is_cotizador_profile():
             # El perfil Cotizador puede confirmar en cualquier estado del flujo, incluidos
-            # los terminales («Enviado cliente», «Aprobado cliente», «Rechazado cliente»),
+            # los bloqueados («Enviada al Cliente», «Aceptada», «Rechazada»),
             # donde el bloqueo de _quoter_validate_workflow_write_access rechazaría la
             # escritura de state/date_order que hace la confirmación estándar.
             orders = self.with_context(quoter_confirm_bypass_workflow_lock=True)
@@ -1795,6 +1840,11 @@ class SaleOrder(models.Model):
                 nvals = {
                     "area_id": aid,
                     "branch_id": area._resolve_matrix_branch().id if area else False,
+                    # Quien agrega el área queda como Gerente Responsable.
+                    "manager_id": self.env["quoter.sale.order.area"]
+                    ._quoter_default_manager_for_area(area)
+                    .id
+                    or False,
                 }
                 if isinstance(self.id, int):
                     nvals["order_id"] = self.id

@@ -342,9 +342,9 @@ class QuoterProfessionalAreaComplexitySource(models.Model):
                 )
 
     def action_quoter_recompute_draft_levels(self):
-        """Aplica la configuración actual del nivel a las cotizaciones en preparación.
+        """Aplica la configuración actual del nivel a las cotizaciones en elaboración.
 
-        Solo toca bloques abiertos de cotizaciones «En preparación»: las que ya están en
+        Solo toca bloques abiertos de cotizaciones «En Elaboración»: las que ya están en
         aprobación o enviadas al cliente conservan su nivel y sus horas.
         """
         areas = self.filtered(lambda a: a.complexity_source != "manual")
@@ -377,7 +377,7 @@ class QuoterProfessionalAreaComplexitySource(models.Model):
             "params": {
                 "title": _("Recalcular cotizaciones en borrador"),
                 "message": _(
-                    "Cotizaciones en preparación revisadas: %(total)s. "
+                    "Cotizaciones en elaboración revisadas: %(total)s. "
                     "Con cambio de nivel: %(changed)s."
                 )
                 % {
