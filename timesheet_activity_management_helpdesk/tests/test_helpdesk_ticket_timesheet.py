@@ -1,0 +1,113 @@
+from odoo import fields
+from odoo.tests import Form, TransactionCase, new_test_user, tagged
+
+
+@tagged("post_install", "-at_install")
+class TestHelpdeskTicketTimesheet(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.user = new_test_user(
+            cls.env,
+            login="helpdesk_activity_user",
+            groups=(
+                "base.group_user,"
+                "hr_timesheet.group_hr_timesheet_user,"
+                "helpdesk_mgmt.group_helpdesk_user"
+            ),
+        )
+        cls.env["hr.employee"].create({
+            "name": "Helpdesk activity employee",
+            "user_id": cls.user.id,
+            "company_id": cls.env.company.id,
+        })
+        cls.project = cls.env["project.project"].create({
+            "name": "Helpdesk activity project",
+            "allow_timesheets": True,
+            "privacy_visibility": "employees",
+        })
+        cls.team = cls.env["helpdesk.ticket.team"].create({
+            "name": "Helpdesk activity team",
+            "allow_timesheet": True,
+            "default_project_id": cls.project.id,
+            "user_ids": [(4, cls.user.id)],
+        })
+        cls.ticket = cls.env["helpdesk.ticket"].create({
+            "name": "Helpdesk activity ticket",
+            "description": "Ticket for activity classification",
+            "team_id": cls.team.id,
+            "project_id": cls.project.id,
+        })
+        cls.management_type = cls.env.ref(
+            "timesheet_activity_management.hour_type_management"
+        )
+        cls.support_type = cls.env.ref(
+            "timesheet_activity_management.hour_type_support"
+        )
+
+    def _ticket_form(self):
+        return Form(self.ticket.with_user(self.user))
+
+    def _fill_line(self, line, **overrides):
+        values = {
+            "date_time": fields.Datetime.now(),
+            "user_id": self.user,
+            "activity_date": fields.Date.today(),
+            "hour_type_id": self.support_type,
+            "name": "Soporte al cliente",
+            "unit_amount": 1.5,
+        }
+        values.update(overrides)
+        for field_name, value in values.items():
+            setattr(line, field_name, value)
+
+    def test_ticket_line_saves_with_type_and_activity_date(self):
+        ticket_form = self._ticket_form()
+        with ticket_form.timesheet_ids.new() as line:
+            self._fill_line(line)
+        ticket_form.save()
+        timesheet = self.ticket.timesheet_ids
+        self.assertEqual(len(timesheet), 1)
+        self.assertEqual(timesheet.hour_type_id, self.support_type)
+        self.assertEqual(timesheet.activity_date, fields.Date.today())
+        self.assertEqual(timesheet.project_id, self.project)
+
+    def test_ticket_line_requires_hour_type(self):
+        ticket_form = self._ticket_form()
+        with self.assertRaisesRegex(AssertionError, "^hour_type_id is a required field"):
+            with ticket_form.timesheet_ids.new() as line:
+                self._fill_line(line, hour_type_id=self.env["timesheet.hour.type"])
+
+    def test_ticket_line_requires_activity_date(self):
+        ticket_form = self._ticket_form()
+        with self.assertRaisesRegex(AssertionError, "^activity_date is a required field"):
+            with ticket_form.timesheet_ids.new() as line:
+                self._fill_line(line, activity_date=False)
+
+    def test_management_type_requires_description(self):
+        ticket_form = self._ticket_form()
+        with self.assertRaisesRegex(AssertionError, "^name is a required field"):
+            with ticket_form.timesheet_ids.new() as line:
+                self._fill_line(
+                    line,
+                    hour_type_id=self.management_type,
+                    name=False,
+                )
+
+    def test_support_type_allows_empty_description(self):
+        ticket_form = self._ticket_form()
+        with ticket_form.timesheet_ids.new() as line:
+            self._fill_line(line, name=False)
+        ticket_form.save()
+        self.assertEqual(self.ticket.timesheet_ids.hour_type_id, self.support_type)
+
+    def test_ticket_line_form_shows_activity_fields(self):
+        view = self.env["helpdesk.ticket"].with_user(self.user).fields_view_get(
+            view_type="form",
+        )
+        subviews = view["fields"]["timesheet_ids"]["views"]
+        for view_type in ("tree", "form"):
+            with self.subTest(view_type=view_type):
+                fields_in_view = subviews[view_type]["fields"]
+                self.assertIn("activity_date", fields_in_view)
+                self.assertIn("hour_type_id", fields_in_view)
