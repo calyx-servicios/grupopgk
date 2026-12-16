@@ -50,6 +50,19 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="col-12 col-lg-6 o_setting_box">
+                            <div class="o_setting_left_pane"/>
+                            <div class="o_setting_right_pane">
+                                <label for="quoter_unanswered_proposal_days"/>
+                                <div class="text-muted">
+                                    Días en Enviada al Cliente para generar una actividad de
+                                    seguimiento a Contratos. Con 0 no se generan alertas.
+                                </div>
+                                <div class="mt8">
+                                    <field name="quoter_unanswered_proposal_days" class="oe_inline"/> días
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </xpath>

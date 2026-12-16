@@ -5,3 +5,5 @@ from . import test_quoter_complexity_source
 from . import test_quoter_area_config_access
 from . import test_quoter_user_groups_access
 from . import test_quoter_area_manager
+from . import test_quoter_rejection_branch
+from . import test_quoter_unanswered

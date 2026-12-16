@@ -10,6 +10,7 @@ QUOTER_WORKFLOW_STATE_SELECTION = [
     ("enviado_cliente", "Enviada al Cliente"),
     ("aprobado_cliente", "Aceptada"),
     ("rechazado_cliente", "Rechazada"),
+    ("archivada", "Archivada"),
 ]
 
 # Únicas transiciones posibles: la cotización no puede saltear estados.
@@ -19,18 +20,38 @@ QUOTER_WORKFLOW_TRANSITIONS = {
     "aprobado_interno": frozenset({"enviado_cliente"}),
     "enviado_cliente": frozenset({"aprobado_cliente", "rechazado_cliente"}),
     "aprobado_cliente": frozenset(),
-    "rechazado_cliente": frozenset({"en_preparacion"}),
+    # Ramas del rechazo: las deciden Contratos o el Socio asignado.
+    "rechazado_cliente": frozenset({"archivada", "en_preparacion", "en_aprobacion"}),
+    "archivada": frozenset(),
+}
+
+# Ramas disponibles desde «Rechazada»: clave de la rama → estado destino.
+QUOTER_REJECTION_BRANCHES = {
+    "archive": "archivada",
+    "preparation": "en_preparacion",
+    "approval": "en_aprobacion",
 }
 
 # Estados en los que nadie edita la cotización; solo se cambia de estado con los botones.
 QUOTER_WORKFLOW_LOCKED_STATES = frozenset(
-    {"aprobado_interno", "enviado_cliente", "aprobado_cliente", "rechazado_cliente"}
+    {
+        "aprobado_interno",
+        "enviado_cliente",
+        "aprobado_cliente",
+        "rechazado_cliente",
+        "archivada",
+    }
 )
 
 QUOTER_WORKFLOW_TRANSITION_FIELDS = frozenset(
     {
         "quoter_workflow_state",
         "quoter_rejection_reason",
+        # Seguimiento de la propuesta enviada al cliente (fecha, quién la envió y
+        # última alerta por falta de respuesta): lo escriben el flujo y la tarea programada.
+        "quoter_sent_to_client_date",
+        "quoter_sent_to_client_user_id",
+        "quoter_unanswered_alert_date",
         "message_follower_ids",
         "access_token",
     }
@@ -104,8 +125,13 @@ class SaleOrderQuoterWorkflow(models.Model):
     quoter_can_register_client_answer = fields.Boolean(
         compute="_compute_quoter_workflow_permissions",
     )
-    quoter_can_resume_preparation = fields.Boolean(
+    quoter_can_branch_rejection = fields.Boolean(
         compute="_compute_quoter_workflow_permissions",
+    )
+    # Compatibilidad: lo referencian vistas guardadas de versiones anteriores, que Odoo
+    # valida al actualizar el módulo antes de reemplazarlas. Ya no se usa.
+    quoter_can_resume_preparation = fields.Boolean(
+        compute="_compute_quoter_can_resume_preparation",
     )
 
     @api.model
@@ -126,6 +152,14 @@ class SaleOrderQuoterWorkflow(models.Model):
     def _quoter_user_is_contratos_profile(self):
         """Perfil Contratos: grupo contratos."""
         return self.env.user.has_group("quoter.group_quoter_contratos")
+
+    def _quoter_user_can_branch_rejection(self):
+        """Contratos o el Socio asignado deciden qué pasa con una propuesta Rechazada."""
+        self.ensure_one()
+        return bool(
+            self._quoter_user_is_contratos_profile()
+            or (self.quoter_partner_id and self.quoter_partner_id == self.env.user)
+        )
 
     def _quoter_user_is_assigned_approver(self):
         """El usuario es el Socio asignado de la cotización y tiene perfil Aprobador.
@@ -151,7 +185,7 @@ class SaleOrderQuoterWorkflow(models.Model):
             "quoter_can_approve_or_return",
             "quoter_can_send_to_client",
             "quoter_can_register_client_answer",
-            "quoter_can_resume_preparation",
+            "quoter_can_branch_rejection",
         )
         for order in self:
             if not order.is_quotation:
@@ -195,9 +229,12 @@ class SaleOrderQuoterWorkflow(models.Model):
             order.quoter_can_register_client_answer = bool(
                 is_contratos and state == "enviado_cliente"
             )
-            order.quoter_can_resume_preparation = bool(
-                is_cotizador and state == "rechazado_cliente"
+            order.quoter_can_branch_rejection = bool(
+                state == "rechazado_cliente" and order._quoter_user_can_branch_rejection()
             )
+
+    def _compute_quoter_can_resume_preparation(self):
+        self.quoter_can_resume_preparation = False
 
     def _quoter_workflow_only_transition_vals(self, vals):
         return set(vals.keys()).issubset(QUOTER_WORKFLOW_TRANSITION_FIELDS)
@@ -564,23 +601,85 @@ class SaleOrderQuoterWorkflow(models.Model):
             },
         }
 
+    def action_quoter_open_rejection_branch_wizard(self):
+        """Abre el asistente para decidir la rama de una propuesta Rechazada.
+
+        La rama llega en el contexto (``quoter_rejection_branch``) desde cada botón.
+        """
+        self.ensure_one()
+        branch = self.env.context.get("quoter_rejection_branch")
+        if branch not in QUOTER_REJECTION_BRANCHES:
+            raise UserError(_("Rama de rechazo no válida."))
+        self._quoter_check_can_branch_rejection()
+        titles = {
+            "archive": _("Archivar propuesta"),
+            "preparation": _("Volver a En Elaboración"),
+            "approval": _("Volver a En Aprobación"),
+        }
+        return {
+            "type": "ir.actions.act_window",
+            "name": titles[branch],
+            "res_model": "quoter.rejection.branch.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {
+                "default_order_id": self.id,
+                "default_branch": branch,
+            },
+        }
+
     def action_quoter_resume_preparation(self):
-        for order in self:
-            order._quoter_workflow_require_state(
-                "rechazado_cliente",
-                _("Solo puede retomar la elaboración desde Rechazada."),
+        """Reemplazado por las ramas del rechazo.
+
+        Se conserva porque las vistas guardadas de versiones anteriores lo referencian
+        y Odoo las valida al actualizar el módulo, antes de reemplazarlas.
+        """
+        raise UserError(
+            _(
+                "Para reabrir una propuesta Rechazada use «Volver a En Elaboración» "
+                "(Contratos o Socio asignado)."
             )
-            if not order._quoter_user_is_cotizador_profile():
-                raise AccessError(_("Solo el perfil Cotizador puede retomar la elaboración."))
-            reason = (order.quoter_rejection_reason or "").strip()
-            if not reason:
-                raise UserError(_("Indique el motivo de rechazo antes de retomar."))
-            order._quoter_workflow_transition(
-                "en_preparacion",
-                rejection_reason=reason,
-                chatter_body=_("Cotización retomada en elaboración."),
+        )
+
+    def _quoter_check_can_branch_rejection(self):
+        self.ensure_one()
+        self._quoter_workflow_require_state(
+            "rechazado_cliente",
+            _("Solo se puede decidir la rama del rechazo desde Rechazada."),
+        )
+        if not self._quoter_user_can_branch_rejection():
+            raise AccessError(
+                _(
+                    "Solo Contratos o el Socio asignado pueden decidir qué pasa con una "
+                    "propuesta Rechazada."
+                )
             )
-        return True
+
+    def _quoter_apply_rejection_branch(self, branch, reason):
+        """Ejecuta la rama elegida desde «Rechazada» con su motivo (obligatorio)."""
+        self.ensure_one()
+        self._quoter_check_can_branch_rejection()
+        reason = (reason or "").strip()
+        if not reason:
+            raise UserError(_("Indique el motivo del rechazo para continuar."))
+        new_state = QUOTER_REJECTION_BRANCHES.get(branch)
+        if not new_state:
+            raise UserError(_("Rama de rechazo no válida."))
+        if new_state == "en_aprobacion":
+            # Vuelve directo a aprobación (solo cambia el precio): mismas condiciones
+            # que al enviar a aprobación desde elaboración.
+            self._quoter_check_approver_assigned()
+            self.quoter_area_block_ids._quoter_check_manager_required()
+        labels = {
+            "archive": _("Archivar"),
+            "preparation": _("Volver a En Elaboración"),
+            "approval": _("Volver a En Aprobación"),
+        }
+        self._quoter_workflow_transition(
+            new_state,
+            rejection_reason=reason,
+            chatter_body=_("Rama del rechazo: %s.") % labels[branch],
+        )
 
     def _check_quoter_partner_adjustment_write_access(self):
         """Descuento/recargo % por área: socio aprobador en «En Aprobación»."""

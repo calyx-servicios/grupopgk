@@ -28,3 +28,10 @@ class ResConfigSettings(models.TransientModel):
         help="Logo y membrete del PDF interno. Use Paludi Gonzalez Y Asociados "
         "aunque la cotización pertenezca a otra compañía del grupo.",
     )
+    quoter_unanswered_proposal_days = fields.Integer(
+        string="Días sin respuesta del cliente",
+        config_parameter="quoter.unanswered_proposal_days",
+        default=30,
+        help="Días en Enviada al Cliente a partir de los cuales se genera una actividad "
+        "de seguimiento para Contratos. Con 0 no se generan alertas.",
+    )
