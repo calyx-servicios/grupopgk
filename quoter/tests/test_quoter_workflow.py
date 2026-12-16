@@ -224,7 +224,11 @@ class TestQuoterWorkflow(TransactionCase):
             "en_aprobacion": {self.socio: "quoter_can_approve_or_return"},
             "aprobado_interno": {self.contratos: "quoter_can_send_to_client"},
             "enviado_cliente": {self.contratos: "quoter_can_register_client_answer"},
-            "rechazado_cliente": {self.cotizador_user: "quoter_can_resume_preparation"},
+            "rechazado_cliente": {
+                self.socio: "quoter_can_branch_rejection",
+                self.contratos: "quoter_can_branch_rejection",
+            },
+            "archivada": {},
             "aprobado_cliente": {},
         }
         flags = (
@@ -232,7 +236,7 @@ class TestQuoterWorkflow(TransactionCase):
             "quoter_can_approve_or_return",
             "quoter_can_send_to_client",
             "quoter_can_register_client_answer",
-            "quoter_can_resume_preparation",
+            "quoter_can_branch_rejection",
         )
         for state, allowed in expected.items():
             self._set_state(order, state)

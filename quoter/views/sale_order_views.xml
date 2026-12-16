@@ -460,6 +460,13 @@
                 <field name="quoter_primary_area_id" string="Área"/>
                 <field name="quoter_primary_complexity_level_id" string="Complejidad"/>
                 <field name="quoter_area_manager_ids" string="Gerente de área"/>
+                <filter name="quoter_active"
+                        string="Activas"
+                        domain="[('quoter_workflow_state', '!=', 'archivada')]"/>
+                <filter name="quoter_archived"
+                        string="Archivadas"
+                        domain="[('quoter_workflow_state', '=', 'archivada')]"/>
+                <separator/>
                 <filter name="quoter_my_area_manager"
                         string="Soy gerente de un área"
                         domain="[('quoter_area_manager_ids', 'in', [uid])]"/>

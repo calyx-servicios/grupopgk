@@ -23,6 +23,7 @@
             'default_is_quotation': True,
             'quoter_use_cot_sequence': True,
             'quoter_menu_context': True,
+            'search_default_quoter_active': 1,
         }</field>
         <field name="domain">[('is_quotation', '=', True)]</field>
         <field name="help" type="html">
