@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_task_form_quoter_service_parent" model="ir.ui.view">
+        <field name="name">project.task.form.quoter.service.parent</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="hr_timesheet.view_task_form2_inherited"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@id='timesheets_tab']/group/group[1]" position="before">
+                <field name="quoter_is_service_parent" invisible="1"/>
+                <div class="alert alert-info" role="status" colspan="2"
+                     attrs="{'invisible': [('quoter_is_service_parent', '=', False)]}">
+                    Tarea Padre del servicio vendido: las horas vendidas vienen de la
+                    venta y no se pueden modificar. La suma de horas planificadas en las
+                    subtareas no puede superarlas.
+                </div>
+            </xpath>
+            <xpath expr="//page[@id='timesheets_tab']/group/group[1]" position="inside">
+                <field name="quoter_sold_hours" widget="timesheet_uom_no_toggle"
+                       attrs="{'invisible': [('quoter_is_service_parent', '=', False)]}"/>
+                <field name="quoter_available_hours" widget="timesheet_uom_no_toggle"
+                       attrs="{'invisible': [('quoter_is_service_parent', '=', False)]}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_task_search_quoter_service_parent" model="ir.ui.view">
+        <field name="name">project.task.search.quoter.service.parent</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project.view_task_search_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <filter name="quoter_service_parent" string="Tareas Padre de servicio"
+                        domain="[('quoter_is_service_parent', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

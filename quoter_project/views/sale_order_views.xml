@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_order_form_quoter_project" model="ir.ui.view">
+        <field name="name">sale.order.form.quoter.project</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="quoter.view_order_form_quoter_inherit"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='quoter_area_block_ids']/form//field[@name='manager_id']" position="after">
+                <field name="project_service_period"
+                       placeholder="Ej.: Auditoría EECC 2026"
+                       attrs="{'readonly': [('block_editable', '=', False)]}"/>
+                <field name="project_id"
+                       attrs="{'invisible': [('project_id', '=', False)]}"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
