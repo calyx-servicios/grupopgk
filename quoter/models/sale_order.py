@@ -3,8 +3,11 @@
 import json
 from collections import defaultdict
 
+from lxml import etree
+
 from odoo import _, api, fields, models
 from odoo.exceptions import MissingError, UserError, ValidationError
+from odoo.osv import expression
 from odoo.tools.float_utils import float_is_zero
 from odoo.tools import html_escape
 from odoo.tools.misc import formatLang
@@ -1745,7 +1748,12 @@ class SaleOrder(models.Model):
         correspondiente.
         """
         self.ensure_one()
-        if not self.is_quotation or not self._quoter_user_is_cotizador_profile():
+        if not self.is_quotation:
+            return
+        if not (
+            self.env.context.get("quoter_client_acceptance")
+            or self._quoter_user_is_cotizador_profile()
+        ):
             return
         open_blocks = self.quoter_area_block_ids.filtered(
             lambda b: b.state in (False, "draft")
@@ -1772,14 +1780,51 @@ class SaleOrder(models.Model):
             vals.pop("date_order", None)
         return vals
 
+    @api.model
+    def fields_view_get(self, view_id=None, view_type="form", toolbar=False, submenu=False):
+        res = super().fields_view_get(
+            view_id=view_id, view_type=view_type, toolbar=toolbar, submenu=submenu
+        )
+        if view_type == "form" and "is_quotation" in res.get("fields", {}):
+            res["arch"] = self._quoter_hide_confirm_buttons(res["arch"])
+        return res
+
+    @api.model
+    def _quoter_hide_confirm_buttons(self, arch):
+        """Oculta todos los botones «Confirmar» en las cotizaciones del cotizador.
+
+        Varios módulos agregan o redefinen esos botones; se combina la condición con la
+        que ya traen en lugar de pisarla, para no cambiar las órdenes de venta comunes.
+        """
+        doc = etree.fromstring(arch)
+        for button in doc.xpath("//button[@name='action_confirm']"):
+            modifiers = json.loads(button.get("modifiers") or "{}")
+            invisible = modifiers.get("invisible", False)
+            if invisible is True:
+                continue
+            condition = [["is_quotation", "=", True]]
+            if isinstance(invisible, list) and invisible:
+                condition = expression.OR([condition, invisible])
+            modifiers["invisible"] = condition
+            button.set("modifiers", json.dumps(modifiers))
+        return etree.tostring(doc, encoding="unicode")
+
     def action_confirm(self):
-        orders = self
-        if self._quoter_user_is_cotizador_profile():
-            # El perfil Cotizador puede confirmar en cualquier estado del flujo, incluidos
-            # los bloqueados («Enviada al Cliente», «Aceptada», «Rechazada»),
-            # donde el bloqueo de _quoter_validate_workflow_write_access rechazaría la
-            # escritura de state/date_order que hace la confirmación estándar.
-            orders = self.with_context(quoter_confirm_bypass_workflow_lock=True)
+        # Las cotizaciones del cotizador se confirman solas al marcarlas como Aceptadas
+        # (action_quoter_client_approved); no hay confirmación manual.
+        if not self.env.context.get("quoter_client_acceptance") and self.filtered(
+            "is_quotation"
+        ):
+            raise UserError(
+                _(
+                    "Las cotizaciones del cotizador se confirman al marcarlas como "
+                    "Aceptadas (perfil Contratos)."
+                )
+            )
+        # La confirmación escribe state/date_order (y luego cuenta analítica, proyectos,
+        # etc.) con la cotización en «Aceptada», estado bloqueado: el contexto habilita
+        # esas escrituras solo dentro de este flujo.
+        orders = self.with_context(quoter_confirm_bypass_workflow_lock=True)
         for order in orders:
             if order.is_quotation:
                 order._quoter_close_area_blocks_on_confirm()

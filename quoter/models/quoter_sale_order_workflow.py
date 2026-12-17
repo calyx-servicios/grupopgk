@@ -317,9 +317,10 @@ class SaleOrderQuoterWorkflow(models.Model):
         # confirmación escribe state/date_order (y luego cuenta analítica, done, etc.),
         # que el bloqueo de estados terminales rechazaría. El contexto lo pone
         # ``sale.order.action_confirm``, así que la excepción vale solo en ese flujo.
-        if self.env.context.get(
-            "quoter_confirm_bypass_workflow_lock"
-        ) and self._quoter_user_is_cotizador_profile():
+        if self.env.context.get("quoter_confirm_bypass_workflow_lock") and (
+            self.env.context.get("quoter_client_acceptance")
+            or self._quoter_user_is_cotizador_profile()
+        ):
             return
         if self._quoter_workflow_derived_recompute_allowed():
             return
@@ -563,11 +564,36 @@ class SaleOrderQuoterWorkflow(models.Model):
                 raise AccessError(
                     _("Solo el perfil Contratos puede registrar la respuesta del cliente.")
                 )
+            order._quoter_before_client_acceptance()
             order._quoter_workflow_transition(
                 "aprobado_cliente",
                 chatter_body=_("Respuesta del cliente registrada: Aceptada."),
             )
+            order._quoter_confirm_on_client_acceptance()
+            order._quoter_after_client_acceptance()
         return True
+
+    def _quoter_confirm_on_client_acceptance(self):
+        """La propuesta Aceptada pasa a orden de venta confirmada.
+
+        Es la única forma de confirmar una cotización del cotizador: la acepta Contratos
+        con la respuesta del cliente, no se confirma a mano desde el botón estándar.
+        """
+        self.ensure_one()
+        if self.state not in ("draft", "sent"):
+            return
+        self.with_context(
+            quoter_client_acceptance=True,
+            quoter_confirm_bypass_workflow_lock=True,
+        ).action_confirm()
+
+    def _quoter_before_client_acceptance(self):
+        """Gancho para validar antes de aceptar la propuesta (no cambia nada si falla)."""
+        self.ensure_one()
+
+    def _quoter_after_client_acceptance(self):
+        """Gancho para lo que se genera al aceptar la propuesta (p. ej. proyectos)."""
+        self.ensure_one()
 
     def action_quoter_open_reject_wizard(self):
         """Abre el asistente de motivo: devolución del socio o rechazo del cliente."""

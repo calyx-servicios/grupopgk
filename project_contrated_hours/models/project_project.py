@@ -236,7 +236,19 @@ class ProjectProject(models.Model):
 
     def _compute_remaining_hours(self):
         """ Enzo: I made a variable abbreviation to avoid very long lines """
+        # hr_timesheet calcula has_planned_hours_tasks con este mismo método: al
+        # reemplazarlo hay que asignarlo acá o falla el kanban de proyectos.
+        task_read_group = self.env['project.task'].read_group(
+            domain=[('planned_hours', '!=', 0.0),
+                    ('project_id', 'in', self.filtered('allow_timesheets').ids),
+                    ('parent_id', '=', False),
+                    '|', ('stage_id.fold', '=', False), ('stage_id', '=', False)],
+            fields=['project_id'], groupby=['project_id'])
+        projects_with_planned_hours = {
+            res['project_id'][0] for res in task_read_group if res['project_id']
+        }
         for rec in self:
+            rec.has_planned_hours_tasks = rec.id in projects_with_planned_hours
             rec.remaining_hours = False
             rec.hours_multiply_advance = False
             rec.advance_deviation = False
