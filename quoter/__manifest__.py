@@ -8,7 +8,7 @@
     "website": "https://odoo.calyx-cloud.com.ar/",
     "license": "AGPL-3",
     "category": "Sales",
-    "version": "15.0.6.17.0",
+    "version": "15.0.6.17.1",
     "development_status": "Beta",
     "application": True,
     "installable": True,
