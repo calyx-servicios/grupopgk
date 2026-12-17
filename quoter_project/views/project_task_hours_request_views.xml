@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="project_task_hours_request_form_quoter" model="ir.ui.view">
+        <field name="name">project.task.hours.request.form.quoter</field>
+        <field name="model">project.task.hours.request</field>
+        <field name="inherit_id" ref="project_hours_request.project_task_hours_request_form"/>
+        <field name="arch" type="xml">
+            <!-- En las tareas de un servicio aprueba el PM, no el perfil Contratos:
+                 la visibilidad la decide can_approve. -->
+            <xpath expr="//button[@name='action_approve']" position="attributes">
+                <attribute name="groups"></attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_reject']" position="attributes">
+                <attribute name="groups"></attribute>
+            </xpath>
+            <field name="state" position="attributes">
+                <attribute name="statusbar_visible">pending,commercial,approved</attribute>
+            </field>
+            <field name="segment" position="attributes">
+                <attribute name="attrs">{'invisible': [('quoter_task_request', '=', True)]}</attribute>
+            </field>
+            <field name="segment" position="before">
+                <field name="quoter_task_request" invisible="1"/>
+                <field name="quoter_can_classify" invisible="1"/>
+                <field name="quoter_pm_id" readonly="1"
+                       attrs="{'invisible': [('quoter_task_request', '=', False)]}"/>
+            </field>
+            <xpath expr="//sheet/group[last()]" position="after">
+                <group attrs="{'invisible': [('quoter_task_request', '=', False)]}">
+                    <group>
+                        <field name="quoter_adjustment_reason"
+                               attrs="{'readonly': [('quoter_can_classify', '=', False)],
+                                       'required': [('quoter_can_classify', '=', True)]}"/>
+                    </group>
+                    <group>
+                        <field name="quoter_approved_hours" widget="float_time"
+                               attrs="{'invisible': [('state', '!=', 'approved')]}"/>
+                    </group>
+                    <div class="text-muted" colspan="2"
+                         attrs="{'invisible': [('state', '!=', 'pending')]}">
+                        El motivo del ajuste lo carga el PM del proyecto y es obligatorio
+                        para aprobar. Si es imputable al cliente, después de la aprobación
+                        del PM pasa a aprobación comercial (perfil Contratos), y recién con
+                        esa aprobación se suman las horas.
+                    </div>
+                </group>
+                <group string="Aprobaciones"
+                       attrs="{'invisible': ['|', ('quoter_task_request', '=', False),
+                               ('quoter_pm_approved_by', '=', False)]}">
+                    <group>
+                        <field name="quoter_pm_approved_by"/>
+                        <field name="quoter_pm_approval_date"/>
+                    </group>
+                    <group attrs="{'invisible': [('quoter_adjustment_reason', '!=', 'client')]}">
+                        <field name="quoter_commercial_approved_by"/>
+                        <field name="quoter_commercial_approval_date"/>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="project_task_hours_request_tree_quoter" model="ir.ui.view">
+        <field name="name">project.task.hours.request.tree.quoter</field>
+        <field name="model">project.task.hours.request</field>
+        <field name="inherit_id" ref="project_hours_request.project_task_hours_request_tree"/>
+        <field name="arch" type="xml">
+            <field name="project_id" position="after">
+                <field name="quoter_pm_id" optional="show"/>
+            </field>
+            <field name="state" position="before">
+                <field name="quoter_adjustment_reason" optional="show"/>
+                <field name="quoter_approved_hours" optional="show" sum="Horas aprobadas"/>
+            </field>
+            <field name="request_date" position="after">
+                <field name="approval_date" optional="hide"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="project_task_hours_request_search_quoter" model="ir.ui.view">
+        <field name="name">project.task.hours.request.search.quoter</field>
+        <field name="model">project.task.hours.request</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="task_id"/>
+                <field name="project_id"/>
+                <field name="quoter_pm_id"/>
+                <field name="requested_by"/>
+                <filter name="pending" string="Pendientes" domain="[('state', '=', 'pending')]"/>
+                <filter name="commercial" string="En aprobación comercial"
+                        domain="[('state', '=', 'commercial')]"/>
+                <filter name="approved" string="Aprobadas" domain="[('state', '=', 'approved')]"/>
+                <separator/>
+                <filter name="reason_client" string="Imputable al cliente"
+                        domain="[('quoter_adjustment_reason', '=', 'client')]"/>
+                <filter name="reason_pgk" string="Imputable a PGK"
+                        domain="[('quoter_adjustment_reason', '=', 'pgk')]"/>
+                <separator/>
+                <filter name="request_date" string="Fecha de solicitud" date="request_date"/>
+                <filter name="approval_date" string="Fecha de resolución" date="approval_date"/>
+                <group expand="0" string="Agrupar por">
+                    <filter name="group_project" string="Proyecto"
+                            context="{'group_by': 'project_id'}"/>
+                    <filter name="group_pm" string="PM" context="{'group_by': 'quoter_pm_id'}"/>
+                    <filter name="group_reason" string="Motivo del ajuste"
+                            context="{'group_by': 'quoter_adjustment_reason'}"/>
+                    <filter name="group_state" string="Estado" context="{'group_by': 'state'}"/>
+                    <filter name="group_approval_month" string="Mes de resolución"
+                            context="{'group_by': 'approval_date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="project_task_hours_request_pivot_quoter" model="ir.ui.view">
+        <field name="name">project.task.hours.request.pivot.quoter</field>
+        <field name="model">project.task.hours.request</field>
+        <field name="arch" type="xml">
+            <pivot string="Ajustes de horas" sample="1">
+                <field name="project_id" type="row"/>
+                <field name="quoter_adjustment_reason" type="col"/>
+                <field name="quoter_approved_hours" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="project_task_hours_request_graph_quoter" model="ir.ui.view">
+        <field name="name">project.task.hours.request.graph.quoter</field>
+        <field name="model">project.task.hours.request</field>
+        <field name="arch" type="xml">
+            <graph string="Ajustes de horas" type="bar" stacked="1" sample="1">
+                <field name="approval_date" interval="month"/>
+                <field name="quoter_adjustment_reason"/>
+                <field name="quoter_approved_hours" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="action_quoter_hours_adjustments" model="ir.actions.act_window">
+        <field name="name">Ajustes de horas</field>
+        <field name="res_model">project.task.hours.request</field>
+        <field name="view_mode">pivot,graph,tree,form</field>
+        <field name="domain">[('quoter_task_request', '=', True)]</field>
+        <field name="context">{'search_default_approved': 1}</field>
+        <field name="search_view_id" ref="project_task_hours_request_search_quoter"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no hay ajustes de horas</p>
+            <p>
+                Las solicitudes de horas adicionales de las tareas de un servicio, con el
+                motivo del ajuste que cargó el PM.
+            </p>
+        </field>
+    </record>
+
+    <menuitem id="menu_quoter_hours_adjustments"
+              action="action_quoter_hours_adjustments"
+              parent="project.menu_project_report"
+              sequence="40"/>
+</odoo>

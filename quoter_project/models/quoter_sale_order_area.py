@@ -1,6 +1,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl-3.0.html)
 
 from odoo import _, fields, models
+from odoo.tools import html_escape
 from odoo.exceptions import UserError
 
 
@@ -113,8 +114,19 @@ class QuoterSaleOrderArea(models.Model):
         if code and title.startswith("[%s]" % code):
             title = title[len(code) + 2 :].strip()
         title = title or line.product_id.name
+        detail = "<br/>".join(
+            html_escape(text) for text in (line.name or "").splitlines() if text.strip()
+        )
+        description = _(
+            "<p>Servicio vendido en la cotización %(order)s: %(hours)s h.</p><p>%(detail)s</p>"
+        ) % {
+            "order": html_escape(self.order_id.name),
+            "hours": "%d:%02d" % divmod(int(round(line.quoter_total_hours * 60)), 60),
+            "detail": detail,
+        }
         return {
             "name": title,
+            "description": description,
             "project_id": project.id,
             "partner_id": self.order_id.partner_id.id,
             "sale_line_id": line.id,

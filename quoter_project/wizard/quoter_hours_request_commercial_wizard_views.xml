@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="quoter_hours_request_commercial_wizard_form" model="ir.ui.view">
+        <field name="name">quoter.hours.request.commercial.wizard.form</field>
+        <field name="model">quoter.hours.request.commercial.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Aprobación comercial">
+                <p class="text-muted">
+                    El ajuste es imputable al cliente y el PM ya lo aprobó. Las horas que
+                    apruebe se suman a lo vendido del servicio y a la tarea. Puede aprobar
+                    menos horas que las pedidas.
+                </p>
+                <group>
+                    <group>
+                        <field name="request_id" invisible="1"/>
+                        <field name="task_id" readonly="1"/>
+                        <field name="pm_approved_by" readonly="1"/>
+                        <field name="requested_hours" widget="float_time" readonly="1"/>
+                        <field name="approved_hours" widget="float_time"/>
+                    </group>
+                    <group>
+                        <field name="reason" readonly="1"/>
+                    </group>
+                </group>
+                <field name="note" placeholder="Comentario (opcional): queda en el historial de la solicitud."/>
+                <footer>
+                    <button name="action_confirm" type="object" string="Aprobar"
+                            class="btn-primary"/>
+                    <button string="Cancelar" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>
