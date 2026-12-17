@@ -89,6 +89,8 @@ class TestQuoterServiceParentTasks(QuoterProjectCommon):
             self.assertEqual(parent.planned_hours, hours)
             self.assertEqual(parent.sale_line_id.quoter_total_hours, hours)
             self.assertEqual(parent.quoter_available_hours, hours)
+            # Nace con descripción: el formulario la exige para guardar.
+            self.assertIn("Servicio vendido en la cotización", parent.description)
 
     def test_sold_hours_not_editable(self):
         project = self._accepted_project([10.0, 4.0])
@@ -164,3 +166,6 @@ class TestQuoterServiceParentTasks(QuoterProjectCommon):
         for node in nodes:
             readonly = json.loads(node.get("modifiers") or "{}").get("readonly")
             self.assertIn(["quoter_is_service_parent", "=", True], readonly)
+            # Tareas fijas de Gerente y Socio: solo lectura para quien no es el PM.
+            self.assertIn(["quoter_fixed_role", "!=", False], readonly)
+            self.assertIn(["quoter_is_project_pm", "=", False], readonly)

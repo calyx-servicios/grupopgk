@@ -206,6 +206,11 @@ class ProjectTask(models.Model):
         for task in self:
             task.development_card = task.task_type == "development"
 
+    def _prepare_hours_request_vals(self, vals):
+        """Gancho para otros módulos: valores de una solicitud de horas sobre esta
+        tarea con reglas propias. None aplica las reglas de tope y margen."""
+        return None
+
     def _uses_segment_margin(self):
         """Return whether additional hours come from the segment Margin.
 

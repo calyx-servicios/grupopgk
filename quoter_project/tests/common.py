@@ -37,6 +37,13 @@ class QuoterProjectCommon(TransactionCase):
                     {
                         "name": "%s servicio %s" % (code, n),
                         "default_code": "T-%s-%s" % (code[:3].upper(), n),
+                        # Código interno fijo: la secuencia de la base puede chocar
+                        # con códigos ya usados.
+                        **(
+                            {"internal_code": "TQP-%s-%s" % (code[:3].upper(), n)}
+                            if "internal_code" in cls.env["product.product"]._fields
+                            else {}
+                        ),
                         "detailed_type": "service",
                         "quoter_area_id": area.id,
                     }

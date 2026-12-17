@@ -50,17 +50,54 @@ class ProjectTask(models.Model):
         help="Horas del servicio en la orden de venta. Vienen de la venta y ningún "
         "perfil puede modificarlas.",
     )
+    quoter_client_hours = fields.Float(
+        string="Horas adicionales del cliente",
+        compute="_compute_quoter_client_hours",
+        store=True,
+        help="Horas que se sumaron a lo vendido por ajustes imputables al cliente, "
+        "con aprobación comercial.",
+    )
+    quoter_hours_cap = fields.Float(
+        string="Horas para planificar",
+        compute="_compute_quoter_client_hours",
+        store=True,
+        help="Horas vendidas más las horas adicionales del cliente: el tope para "
+        "planificar las subtareas.",
+    )
+    quoter_parent_request_ids = fields.One2many(
+        comodel_name="project.task.hours.request",
+        inverse_name="quoter_parent_task_id",
+        string="Ajustes de horas del servicio",
+    )
     quoter_available_hours = fields.Float(
         string="Horas disponibles para planificar",
         compute="_compute_quoter_available_hours",
-        help="Horas vendidas menos las horas planificadas en las subtareas.",
+        help="Horas vendidas, más las adicionales del cliente, menos las horas "
+        "planificadas en las subtareas.",
     )
 
-    @api.depends("quoter_sold_hours", "subtask_planned_hours")
+    @api.depends(
+        "quoter_sold_hours",
+        "quoter_parent_request_ids.state",
+        "quoter_parent_request_ids.quoter_adjustment_reason",
+        "quoter_parent_request_ids.quoter_approved_hours",
+        "quoter_parent_request_ids.quoter_commercial_approved_by",
+    )
+    def _compute_quoter_client_hours(self):
+        for task in self:
+            approved = task.sudo().quoter_parent_request_ids.filtered(
+                lambda r: r.state == "approved"
+                and r.quoter_adjustment_reason == "client"
+                and r.quoter_commercial_approved_by
+            )
+            task.quoter_client_hours = sum(approved.mapped("quoter_approved_hours"))
+            task.quoter_hours_cap = task.quoter_sold_hours + task.quoter_client_hours
+
+    @api.depends("quoter_hours_cap", "subtask_planned_hours")
     def _compute_quoter_available_hours(self):
         for task in self:
             task.quoter_available_hours = (
-                task.quoter_sold_hours - task.subtask_planned_hours
+                task.quoter_hours_cap - task.subtask_planned_hours
                 if task.quoter_is_service_parent
                 else 0.0
             )
@@ -76,7 +113,9 @@ class ProjectTask(models.Model):
 
     @api.model
     def _quoter_lock_parent_planned_hours(self, arch):
-        """Deja en solo lectura las horas planificadas de la Tarea Padre.
+        """Deja en solo lectura las horas planificadas de la Tarea Padre, y las de
+        las tareas fijas de Gerente y Socio y las de otro colaborador para quien no es
+        el PM.
 
         Otros módulos ya condicionan ese campo; se suma la condición a la que traen
         en lugar de pisarla. No se tocan las listas embebidas (subtareas).
@@ -87,7 +126,16 @@ class ProjectTask(models.Model):
             readonly = modifiers.get("readonly", False)
             if readonly is True:
                 continue
-            condition = [["quoter_is_service_parent", "=", True]]
+            condition = expression.OR(
+                [
+                    [["quoter_is_service_parent", "=", True]],
+                    [
+                        ["quoter_fixed_role", "!=", False],
+                        ["quoter_is_project_pm", "=", False],
+                    ],
+                    [["quoter_is_foreign_task", "=", True]],
+                ]
+            )
             if isinstance(readonly, list) and readonly:
                 condition = expression.OR([condition, readonly])
             modifiers["readonly"] = condition
@@ -146,7 +194,8 @@ class ProjectTask(models.Model):
     @api.constrains("planned_hours", "parent_id", "active")
     def _check_quoter_sold_hours_cap(self):
         """La suma de horas planificadas en las subtareas (todos los niveles) no
-        puede superar las horas vendidas de su Tarea Padre."""
+        puede superar las horas vendidas de su Tarea Padre (más las adicionales que
+        el cliente aprobó)."""
         parents = self.env["project.task"].sudo()
         for task in self:
             parents |= task._quoter_service_parent()
@@ -156,10 +205,8 @@ class ProjectTask(models.Model):
                 [("id", "child_of", parent.id), ("id", "!=", parent.id)]
             )
             planned = sum(descendants.mapped("planned_hours"))
-            if (
-                float_compare(planned, parent.quoter_sold_hours, precision_digits=2)
-                > 0
-            ):
+            cap = parent.quoter_hours_cap
+            if float_compare(planned, cap, precision_digits=2) > 0:
                 raise ValidationError(
                     _(
                         "Las horas planificadas en las subtareas (%(planned)s h) "
@@ -170,7 +217,7 @@ class ProjectTask(models.Model):
                     % {
                         "planned": _format_hours(planned),
                         "task": parent.name,
-                        "sold": _format_hours(parent.quoter_sold_hours),
-                        "excess": _format_hours(planned - parent.quoter_sold_hours),
+                        "sold": _format_hours(cap),
+                        "excess": _format_hours(planned - cap),
                     }
                 )

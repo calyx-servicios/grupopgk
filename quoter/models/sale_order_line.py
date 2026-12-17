@@ -22,9 +22,13 @@ class SaleOrderLine(models.Model):
     # persisten solos al leerse, p. ej. `number` de sale_order_line_number). No son
     # contenido editable por el usuario, así que su reescritura NO debe bloquearse por
     # el guard de flujo aunque la cotización esté en un estado no editable.
+    # `has_displayed_warning_upsell`: sale_timesheet lo marca al cargar horas por encima
+    # de lo vendido (aviso de venta adicional); sin esto, cargar horas en un proyecto de
+    # una propuesta Aceptada falla.
     _QUOTER_LINE_GUARD_TECHNICAL_FIELDS = frozenset(
         {
             "number",
+            "has_displayed_warning_upsell",
         }
     )
 

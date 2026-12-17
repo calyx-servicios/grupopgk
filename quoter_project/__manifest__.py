@@ -6,16 +6,22 @@
     "website": "https://odoo.calyx-cloud.com.ar/",
     "license": "AGPL-3",
     "category": "Services/Project",
-    "version": "15.0.1.2.0",
+    "version": "15.0.1.7.0",
     "development_status": "Beta",
     "installable": True,
     "depends": [
         "quoter",
         "sale_timesheet",
+        "project_hours_request",
     ],
     "data": [
+        "security/ir.model.access.csv",
         "views/sale_order_views.xml",
         "views/project_views.xml",
         "views/project_task_views.xml",
+        "views/quoter_task_hours_move_views.xml",
+        "views/project_task_hours_request_views.xml",
+        "wizard/quoter_task_hours_move_wizard_views.xml",
+        "wizard/quoter_hours_request_commercial_wizard_views.xml",
     ],
 }
