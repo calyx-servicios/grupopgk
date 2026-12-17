@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="timesheet_helpdesk_ticket_view_form_activity_management"
+            model="ir.ui.view">
+        <field name="name">helpdesk.ticket.form.timesheet.activity.management</field>
+        <field name="model">helpdesk.ticket</field>
+        <field name="inherit_id"
+               ref="helpdesk_mgmt_timesheet.timesheet_helpdesk_ticket_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='timesheet_ids']/tree/field[@name='name']"
+                   position="before">
+                <field name="hour_type_in_management_report" invisible="1"/>
+                <field name="activity_date" required="1"/>
+                <field name="hour_type_id" required="1"
+                       domain="[('active', '=', True)]"
+                       options="{'no_create': True, 'no_create_edit': True}"/>
+            </xpath>
+            <xpath expr="//field[@name='timesheet_ids']/tree/field[@name='name']"
+                   position="attributes">
+                <attribute name="attrs">{'required': [('hour_type_in_management_report', '=', True)]}</attribute>
+            </xpath>
+            <xpath expr="//field[@name='timesheet_ids']/form//field[@name='name']"
+                   position="before">
+                <field name="hour_type_in_management_report" invisible="1"/>
+                <field name="activity_date" required="1"/>
+                <field name="hour_type_id" required="1"
+                       domain="[('active', '=', True)]"
+                       options="{'no_create': True, 'no_create_edit': True}"/>
+            </xpath>
+            <xpath expr="//field[@name='timesheet_ids']/form//field[@name='name']"
+                   position="attributes">
+                <attribute name="attrs">{'required': [('hour_type_in_management_report', '=', True)]}</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>
