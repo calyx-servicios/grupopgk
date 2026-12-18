@@ -2,3 +2,5 @@ id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_quoter_task_hours_move_user,quoter.task.hours.move user,model_quoter_task_hours_move,base.group_user,1,0,0,0
 access_quoter_task_hours_move_wizard_user,quoter.task.hours.move.wizard user,model_quoter_task_hours_move_wizard,base.group_user,1,1,1,1
 access_quoter_hours_request_commercial_wizard_user,quoter.hours.request.commercial.wizard user,model_quoter_hours_request_commercial_wizard,base.group_user,1,1,1,1
+access_quoter_adhoc_task_wizard_user,quoter.adhoc.task.wizard user,model_quoter_adhoc_task_wizard,base.group_user,1,1,1,1
+access_quoter_planning_reject_wizard_user,quoter.planning.reject.wizard user,model_quoter_planning_reject_wizard,base.group_user,1,1,1,1

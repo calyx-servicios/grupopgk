@@ -96,7 +96,8 @@ class QuoterSaleOrderArea(models.Model):
 
     def _quoter_project_manager_values(self):
         """PM del proyecto = Gerente Responsable del área (no quien acepta o creó la
-        cotización). Se completan también los campos de PM de otros módulos de la base."""
+        cotización). Se completan también los campos de PM y Socio de otros módulos de
+        la base."""
         self.ensure_one()
         manager = self.manager_id
         Project = self.env["project.project"]
@@ -105,6 +106,12 @@ class QuoterSaleOrderArea(models.Model):
             values["calyx_project_manager_id"] = manager.id
         if "project_manager" in Project._fields:
             values["project_manager"] = manager.name
+        # Socio del proyecto (campo obligatorio en el formulario de proyecto de PGK):
+        # el de la venta o, si no lo tiene, el Socio asignado de la propuesta.
+        if "partner" in Project._fields:
+            order = self.order_id
+            socio = ("partner" in order._fields and order.partner) or order.quoter_partner_id
+            values["partner"] = socio.id
         return values
 
     def _quoter_project_task_values(self, project, line):
@@ -138,6 +145,8 @@ class QuoterSaleOrderArea(models.Model):
             "quoter_sold_hours": line.quoter_total_hours,
             "planned_hours": line.quoter_total_hours,
             "user_ids": [(5, 0, 0)],
+            # El equipo valida la planificación antes de cargar horas.
+            "quoter_planning_state": "pending",
         }
 
     def _quoter_create_project(self):

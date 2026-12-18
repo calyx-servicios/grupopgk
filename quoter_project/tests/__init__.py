@@ -5,3 +5,5 @@ from . import test_quoter_hours_move
 from . import test_quoter_foreign_hours
 from . import test_quoter_adjustment_reason
 from . import test_quoter_commercial_approval
+from . import test_quoter_adhoc_tasks
+from . import test_quoter_planning_validation
