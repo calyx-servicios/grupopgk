@@ -50,6 +50,8 @@ class TestQuoterHoursMove(QuoterProjectCommon):
         self.task_a = self._task("Relevamiento", 40.0, self.analista)
         self.task_b = self._task("Papeles de trabajo", 30.0, self.analista)
         self.task_c = self._task("Carga de datos", 10.0, self.asistente)
+        # El equipo valida la planificación: recién entonces se cargan horas.
+        self.parent.with_user(self.analista).action_quoter_planning_validate()
 
     def _task(self, name, hours, user):
         return self.env["project.task"].create(

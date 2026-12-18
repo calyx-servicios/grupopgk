@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="quoter_planning_reject_wizard_form" model="ir.ui.view">
+        <field name="name">quoter.planning.reject.wizard.form</field>
+        <field name="model">quoter.planning.reject.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Rechazar planificación">
+                <p>
+                    La planificación vuelve al PM para que la ajuste. Mientras tanto no se
+                    cargan horas en el servicio.
+                </p>
+                <group>
+                    <field name="task_id"/>
+                    <field name="comment" placeholder="Ej.: la carga de datos lleva al menos 30 h más por la cantidad de sucursales."/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Rechazar"
+                            class="btn-primary"/>
+                    <button string="Cancelar" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="quoter_adhoc_task_wizard_form" model="ir.ui.view">
+        <field name="name">quoter.adhoc.task.wizard.form</field>
+        <field name="model">quoter.adhoc.task.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Nueva tarea Ad Hoc">
+                <p class="text-muted">
+                    Tarea no cotizada que pidió el cliente. Si el proyecto tiene stock de
+                    horas suficiente se crea aprobada y lo descuenta; si no, queda
+                    pendiente de aprobación del Socio y no admite carga de horas hasta
+                    aprobarse.
+                </p>
+                <field name="exceeds_stock" invisible="1"/>
+                <div class="alert alert-warning" role="status"
+                     attrs="{'invisible': [('exceeds_stock', '=', False)]}">
+                    Las horas estimadas superan el stock disponible del proyecto: la tarea
+                    quedará pendiente de aprobación del Socio.
+                </div>
+                <group>
+                    <group>
+                        <field name="project_id" options="{'no_create': True}"/>
+                        <field name="name"/>
+                        <field name="user_ids" widget="many2many_tags"
+                               options="{'no_create': True}"/>
+                    </group>
+                    <group>
+                        <field name="stock_available" widget="float_time"/>
+                        <field name="planned_hours" widget="float_time"/>
+                        <field name="execution_date"/>
+                    </group>
+                </group>
+                <field name="description" placeholder="Qué pidió el cliente y qué hay que hacer."/>
+                <footer>
+                    <button name="action_confirm" type="object" string="Crear tarea Ad Hoc"
+                            class="btn-primary"/>
+                    <button string="Cancelar" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

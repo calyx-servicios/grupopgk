@@ -110,6 +110,9 @@ class TestQuoterAreaProjects(QuoterProjectCommon):
             self.assertEqual(project.calyx_project_manager_id, self.gerente_liq)
         if "project_manager" in project._fields:
             self.assertEqual(project.project_manager, self.gerente_liq.name)
+        # El Socio del proyecto es el de la propuesta.
+        if "partner" in project._fields:
+            self.assertEqual(project.partner, self.socio)
 
     def test_inactive_manager_blocks_acceptance(self):
         order = self._quotation(

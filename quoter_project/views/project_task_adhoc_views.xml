@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Proyecto: stock de horas y alta de tareas Ad Hoc -->
+    <record id="edit_project_quoter_adhoc" model="ir.ui.view">
+        <field name="name">project.project.form.quoter.adhoc</field>
+        <field name="model">project.project</field>
+        <field name="inherit_id" ref="project.edit_project"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <field name="quoter_is_project_pm" invisible="1"/>
+                <button name="action_quoter_new_adhoc_task" type="object"
+                        string="Nueva tarea Ad Hoc" class="oe_highlight"
+                        attrs="{'invisible': [('quoter_is_project_pm', '=', False)]}"/>
+            </xpath>
+            <div name="button_box" position="inside">
+                <button name="action_quoter_view_adhoc_tasks" type="object"
+                        class="oe_stat_button" icon="fa-plus-square"
+                        attrs="{'invisible': [('quoter_area_id', '=', False)]}">
+                    <field name="quoter_adhoc_hours" widget="statinfo" string="h Ad Hoc"/>
+                </button>
+            </div>
+            <xpath expr="//field[@name='quoter_area_id']" position="after">
+                <field name="quoter_stock_cap" widget="float_time"
+                       attrs="{'invisible': [('quoter_area_id', '=', False)]}"/>
+                <field name="quoter_stock_planned" widget="float_time"
+                       attrs="{'invisible': [('quoter_area_id', '=', False)]}"/>
+                <field name="quoter_stock_available" widget="float_time"
+                       attrs="{'invisible': [('quoter_area_id', '=', False)]}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Tarea: identificación, estado y aprobación -->
+    <record id="view_task_form_quoter_adhoc" model="ir.ui.view">
+        <field name="name">project.task.form.quoter.adhoc</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project.view_task_form2"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <field name="quoter_is_adhoc" invisible="1"/>
+                <field name="quoter_adhoc_can_approve" invisible="1"/>
+                <button name="action_quoter_adhoc_approve" type="object"
+                        string="Aprobar tarea Ad Hoc" class="oe_highlight"
+                        attrs="{'invisible': [('quoter_adhoc_can_approve', '=', False)]}"/>
+                <button name="action_quoter_adhoc_reject" type="object"
+                        string="Rechazar tarea Ad Hoc"
+                        confirm="¿Rechazar la tarea Ad Hoc? No admitirá carga de horas."
+                        attrs="{'invisible': [('quoter_adhoc_can_approve', '=', False)]}"/>
+            </xpath>
+            <xpath expr="//sheet" position="before">
+                <div class="alert alert-warning mb-0" role="status"
+                     attrs="{'invisible': [('quoter_adhoc_state', '!=', 'pending')]}">
+                    Tarea Ad Hoc pendiente de aprobación del Socio: supera el stock de horas
+                    del proyecto y no admite carga de horas hasta aprobarse.
+                </div>
+                <div class="alert alert-danger mb-0" role="status"
+                     attrs="{'invisible': [('quoter_adhoc_state', '!=', 'rejected')]}">
+                    Tarea Ad Hoc rechazada: no admite carga de horas.
+                </div>
+            </xpath>
+            <xpath expr="//page[@id='timesheets_tab']" position="after">
+                <page string="Ad Hoc" name="quoter_adhoc"
+                      attrs="{'invisible': [('quoter_is_adhoc', '=', False)]}">
+                    <group>
+                        <group>
+                            <field name="quoter_adhoc_state"/>
+                            <field name="quoter_execution_date"
+                                   attrs="{'required': [('quoter_is_adhoc', '=', True)]}"/>
+                            <field name="quoter_adhoc_requested_by"/>
+                            <field name="quoter_adhoc_stock_at_request" widget="float_time"/>
+                        </group>
+                        <group>
+                            <field name="quoter_adhoc_approved_by"/>
+                            <field name="quoter_adhoc_approval_date"/>
+                            <field name="quoter_adhoc_extra_hours" widget="float_time"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_task_tree_quoter_adhoc" model="ir.ui.view">
+        <field name="name">project.task.tree.quoter.adhoc</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project.view_task_tree2"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="quoter_is_adhoc" optional="hide"/>
+                <field name="quoter_adhoc_state" optional="hide"/>
+                <field name="quoter_execution_date" optional="hide"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_task_search_quoter_adhoc" model="ir.ui.view">
+        <field name="name">project.task.search.quoter.adhoc</field>
+        <field name="model">project.task</field>
+        <field name="inherit_id" ref="project.view_task_search_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter name="quoter_adhoc" string="Ad Hoc"
+                        domain="[('quoter_is_adhoc', '=', True)]"/>
+                <filter name="quoter_adhoc_pending" string="Ad Hoc pendientes de aprobación"
+                        domain="[('quoter_adhoc_state', '=', 'pending')]"/>
+                <filter name="quoter_execution_date" string="Fecha de ejecución"
+                        date="quoter_execution_date"/>
+                <filter name="group_quoter_adhoc_state" string="Estado Ad Hoc"
+                        context="{'group_by': 'quoter_adhoc_state'}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_quoter_adhoc_tasks" model="ir.actions.act_window">
+        <field name="name">Tareas Ad Hoc</field>
+        <field name="res_model">project.task</field>
+        <field name="view_mode">tree,form,pivot,graph</field>
+        <field name="domain">[('quoter_is_adhoc', '=', True)]</field>
+        <field name="context">{'create': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no hay tareas Ad Hoc</p>
+            <p>Se crean desde el proyecto, con el botón «Nueva tarea Ad Hoc».</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_quoter_adhoc_tasks"
+              action="action_quoter_adhoc_tasks"
+              parent="project.menu_project_report"
+              sequence="41"/>
+</odoo>

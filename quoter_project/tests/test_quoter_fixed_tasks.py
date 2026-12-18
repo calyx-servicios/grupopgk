@@ -76,6 +76,10 @@ class TestQuoterFixedTasks(QuoterProjectCommon):
         order = self._accept(order)
         self.project = self._projects(order)
         self.parent = self.project.task_ids.filtered("quoter_is_service_parent")
+        # Planificación ya validada por el equipo: acá se prueba quién carga horas.
+        self.parent.with_context(quoter_planning_workflow=True).write(
+            {"quoter_planning_state": "validated"}
+        )
 
     def _fixed(self, role):
         return self.parent.child_ids.filtered(lambda t: t.quoter_fixed_role == role)

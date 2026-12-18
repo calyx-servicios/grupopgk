@@ -6,3 +6,5 @@ from . import quoter_sale_order_area
 from . import sale_order
 from . import project_task_hours_move
 from . import project_task_hours_request
+from . import project_task_adhoc
+from . import project_task_planning
