@@ -1,1 +1,1 @@
-from . import test_import_services_txt
+from . import test_foreign_cbte_txt

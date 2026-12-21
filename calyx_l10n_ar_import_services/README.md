@@ -1,34 +1,41 @@
-# AR - TXT Libro IVA Digital Importaciones de Servicios
+# AR - Comprobantes del exterior en el TXT de compras
 
-Genera desde el **Libro IVA Compras** (`account.vat.ledger`) el TXT de crédito fiscal por
-importación de servicios del Libro IVA Digital. El archivo es
-`LIBRO_IVA_DIGITAL_IMPORTACION_SERVICIOS_CREDITO_FISCAL` y tiene registros de 211 posiciones.
+Agrega al TXT de comprobantes de compras del Libro IVA Digital (`REGINFO_CV_CBTE`, botón
+**Compute TXT Data** del Libro IVA Compras) las compras a proveedores del exterior que hoy
+quedan afuera porque su tipo de documento no tiene código AFIP.
 
-## Qué comprobantes se informan
+## Qué comprobantes se agregan
 
-Se informan las facturas de proveedor que cumplen todo lo siguiente:
+Comprobantes de proveedor publicados que cumplen todo lo siguiente:
 - El proveedor tiene responsabilidad AFIP **9 – Cliente / Proveedor del Exterior**.
-- El tipo de documento no tiene código AFIP: `FACTURAS Y COMPROBANTES DEL EXTERIOR` (FA-I).
+- El tipo de documento no tiene código AFIP: `FACTURAS Y COMPROBANTES DEL EXTERIOR` (FA-I) o
+  `NOTAS DE CREDITO Y REEMBOLSOS DEL EXTERIOR` (NC-I).
 
-Estos comprobantes no salen en los TXT habituales de compras (comprobantes y alícuotas), así que esos archivos no cambian.
+Los comprobantes del exterior que ya tienen código (por ejemplo OC-X, código 99) siguen
+saliendo como hasta ahora.
 
-Las notas de crédito del exterior (NC-I) no se informan, porque el diseño no admite importes negativos:
-- Si las notas de crédito publicadas revierten por completo una factura, no se informa ninguna de las dos.
-- Si la revierten en parte, la factura se informa por el neto y queda un aviso en el chatter del ledger.
+## Cómo se informan
 
-## Uso
+Como comprobantes que no discriminan IVA (tipo C), según el diseño de ARCA:
 
-1. En la factura del exterior, completar la pestaña **Importación de servicios**:
-   - Tipo de comprobante (Factura, Contrato u Otros). Si es "Otros", también la descripción.
-   - Alícuota (21 % por defecto).
-   - Fecha de ingreso del IVA.
-   - Impuesto ingresado. El impuesto computable toma ese valor por defecto.
-   - ID del pago: VEP, liquidación de la tarjeta o constancia.
-   - CUIT de la entidad de pago.
-2. En el ledger de compras, pestaña **Archivos TXT**, presionar **Generar TXT Importación de Servicios**.
-   Si falta algún dato, se muestra un error con la lista de comprobantes y los datos que les faltan.
+| Campo | Valor |
+|---|---|
+| Tipo de comprobante | `041` (Otros comprobantes C RG 1415) para FA-I, `038` (Notas de crédito RG 1415) para NC-I |
+| Punto de venta | `00001` |
+| Número | Solo los dígitos del número del proveedor (`IN-003-740-724` → `3740724`). Sin dígitos: ID interno |
+| Documento del vendedor | `80` + CUIT del proveedor si está identificado con CUIT; si no, CUIT país (jurídica o física según *Es una empresa*) |
+| Importe total | Total del comprobante, en moneda original si es en moneda extranjera (mismo criterio que `l10n_ar_reports_purchase_fx`) |
+| No gravado / exento | 0 (el comprobante C no los discrimina) |
+| Cantidad de alícuotas | `0`: no se generan registros en el TXT de alícuotas |
+| Código de operación | `A` (No alcanzado) |
+| Crédito fiscal computable | 0 |
 
-## Datos del prestador
+Los registros se agregan al final del TXT de comprobantes; las líneas de los demás
+comprobantes y los TXT de alícuotas e importaciones no cambian.
 
-- **CUIT del prestador:** si el proveedor está identificado con CUIT, se informa ese CUIT. Si no, el CUIT genérico de su país: el de persona jurídica o el de persona física, según *Es una empresa*. El proveedor tiene que tener país cargado.
-- **NIF del prestador:** la identificación fiscal del proveedor (campo NIF/VAT), cuando no es un CUIT.
+## Validaciones
+
+- Si a un comprobante le falta el CUIT del vendedor (proveedor sin país ni CUIT) o el código
+  AFIP de la moneda, no se generan los TXT y se muestra la lista de comprobantes con lo que falta.
+- Si dos comprobantes del exterior quedan con el mismo tipo, número y CUIT, se avisa en el
+  chatter del Libro IVA: el aplicativo de ARCA los tomaría como el mismo comprobante.

@@ -1,17 +1,14 @@
 {
-    "name": "AR - TXT Libro IVA Digital Importaciones de Servicios",
-    "summary": "Genera el TXT de crédito fiscal por importación de servicios del Libro IVA Digital "
-    "para compras a proveedores del exterior",
-    "version": "15.0.1.0.0",
+    "name": "AR - Comprobantes del exterior en el TXT de compras",
+    "summary": "Incluye las facturas y notas de crédito de proveedores del exterior "
+    "(FA-I / NC-I) en el TXT de comprobantes de compras del Libro IVA Digital",
+    "version": "15.0.2.0.0",
     "category": "Localization/Argentina",
     "author": "Calyx Servicios S.A.",
     "website": "https://www.calyxservicios.com.ar",
     "license": "LGPL-3",
-    "depends": ["l10n_ar_reports"],
-    "data": [
-        "views/account_move_views.xml",
-        "views/account_vat_ledger_views.xml",
-    ],
+    "depends": ["l10n_ar_reports", "l10n_ar_reports_purchase_fx"],
+    "data": [],
     "installable": True,
     "application": False,
 }

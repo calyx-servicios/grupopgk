@@ -4,9 +4,11 @@ from odoo import fields
 from odoo.exceptions import ValidationError
 from odoo.tests import TransactionCase, tagged
 
+CBTE_RECORD_LENGTH = 325
+
 
 @tagged("post_install", "-at_install")
-class TestImportServicesTxt(TransactionCase):
+class TestForeignCbteTxt(TransactionCase):
     """Usa una compañía argentina Responsable Inscripto existente en la base.
 
     No se crean compañías nuevas (como en l10n_ar.tests.common.TestAr) porque en
@@ -48,7 +50,7 @@ class TestImportServicesTxt(TransactionCase):
             raise SkipTest("La compañía no tiene el impuesto de compras 'IVA No Corresponde'")
         cls.partner_ext = cls.env["res.partner"].create(
             {
-                "name": "Proveedor Exterior Test CU2165",
+                "name": "Proveedor Exterior Test",
                 "is_company": True,
                 "country_id": cls.env.ref("base.es").id,
                 "l10n_latam_identification_type_id": cls.env.ref("l10n_latam_base.it_fid").id,
@@ -64,18 +66,17 @@ class TestImportServicesTxt(TransactionCase):
         cls.doc_nc_ext = cls.env.ref("l10n_ar.nc_exterior")
         cls.date = fields.Date.from_string("2030-01-10")
 
-    def _create_ext_bill(self, number, amount, move_type="in_invoice", doc_type=None, reversed_entry=None):
+    def _create_ext_bill(self, number, amount, move_type="in_invoice", doc_type=None, partner=None):
         move = self.env["account.move"].create(
             {
                 "move_type": move_type,
-                "partner_id": self.partner_ext.id,
+                "partner_id": (partner or self.partner_ext).id,
                 "journal_id": self.journal.id,
                 "invoice_date": self.date,
                 "date": self.date,
                 "currency_id": self.company.currency_id.id,
                 "l10n_latam_document_type_id": (doc_type or self.doc_fa_ext).id,
                 "l10n_latam_document_number": number,
-                "reversed_entry_id": reversed_entry and reversed_entry.id,
                 "invoice_line_ids": [
                     (
                         0,
@@ -94,16 +95,6 @@ class TestImportServicesTxt(TransactionCase):
         move.action_post()
         return move
 
-    def _fill_payment_data(self, move, tax_amount=210.0):
-        move.write(
-            {
-                "l10n_ar_impo_serv_tax_date": "2030-01-20",
-                "l10n_ar_impo_serv_tax_amount": tax_amount,
-                "l10n_ar_impo_serv_payment_ref": "VEP123456",
-                "l10n_ar_impo_serv_payment_entity_vat": "30-50001091-2",
-            }
-        )
-
     def _create_ledger(self):
         return self.env["account.vat.ledger"].create(
             {
@@ -116,84 +107,98 @@ class TestImportServicesTxt(TransactionCase):
             }
         )
 
-    def _lines(self, ledger):
-        return (ledger.REGINFO_CV_COMPRAS_IMPO_SERVICIOS or "").split("\r\n")
+    def _cbte_lines(self, ledger):
+        return [line for line in (ledger.REGINFO_CV_CBTE or "").split("\r\n") if line]
 
-    def test_01_flag_import_service(self):
+    def test_01_flag_foreign_document(self):
         bill = self._create_ext_bill("INV-0001", 1000.0)
+        refund = self._create_ext_bill(
+            "CN-0001", 100.0, move_type="in_refund", doc_type=self.doc_nc_ext
+        )
         self.assertTrue(bill.l10n_ar_is_import_service)
-        self.assertEqual(bill.l10n_ar_impo_serv_vat_rate, "2100")
-        self.assertEqual(bill.l10n_ar_impo_serv_doc_type, "1")
+        self.assertTrue(refund.l10n_ar_is_import_service)
 
-    def test_02_record_layout(self):
-        bill = self._create_ext_bill("INV-0001", 1000.0)
-        self._fill_payment_data(bill)
-        self.assertEqual(bill.l10n_ar_impo_serv_computable_amount, 210.0)
+    def test_02_invoice_record_layout(self):
+        bill = self._create_ext_bill("IN-003-740-724", 1000.0)
         ledger = self._create_ledger()
-        ledger.compute_import_services_txt()
-        lines = self._lines(ledger)
+        ledger.compute_txt_data()
+        lines = self._cbte_lines(ledger)
         self.assertEqual(len(lines), 1)
         line = lines[0]
-        self.assertEqual(len(line), 211)
+        self.assertEqual(len(line), CBTE_RECORD_LENGTH)
         expected = {
-            (1, 1): "1",
-            (2, 21): " " * 20,
-            (22, 41): bill.l10n_latam_document_number.ljust(20),
-            (42, 49): "20300110",
-            (50, 64): "000000000100000",
-            (65, 67): self.company.currency_id.l10n_ar_afip_code,
-            (68, 77): "0001000000",
-            (78, 88): self.env.ref("base.es").l10n_ar_legal_entity_vat,
-            (89, 108): "ESB12345678".ljust(20),
-            (109, 138): "Proveedor Exterior Test CU2165",
-            (139, 142): "2100",
-            (143, 150): "20300120",
-            (151, 165): "000000000021000",
-            (166, 180): "000000000021000",
-            (181, 200): "VEP123456".ljust(20),
-            (201, 211): "30500010912",
+            (1, 8): "20300110",
+            (9, 11): "041",
+            (12, 16): "00001",
+            (17, 36): "3740724".rjust(20, "0"),
+            (37, 52): " " * 16,
+            (53, 54): "80",
+            (55, 74): self.env.ref("base.es").l10n_ar_legal_entity_vat.rjust(20, "0"),
+            (75, 104): "Proveedor Exterior Test".ljust(30),
+            (105, 119): "000000000100000",
+            (120, 134): "0" * 15,
+            (135, 149): "0" * 15,
+            (225, 227): self.company.currency_id.l10n_ar_afip_code,
+            (228, 237): "0001000000",
+            (238, 238): "0",
+            (239, 239): "A",
+            (240, 254): "0" * 15,
+            (270, 280): "0" * 11,
+            (281, 310): " " * 30,
         }
         for (start, end), value in expected.items():
             self.assertEqual(line[start - 1:end], value, "Posiciones %s-%s" % (start, end))
-        self.assertTrue(ledger.import_services_file)
+        # comprobante C: no lleva registros de alícuotas
+        self.assertFalse(ledger.REGINFO_CV_ALICUOTAS)
+        self.assertTrue(bill.l10n_ar_is_import_service)
 
-    def test_03_full_reversal_excluded(self):
-        bill = self._create_ext_bill("INV-0002", 500.0)
-        self._create_ext_bill(
-            "NC-0002", 500.0, move_type="in_refund", doc_type=self.doc_nc_ext, reversed_entry=bill
-        )
-        ledger = self._create_ledger()
-        # sin datos de pago no falla: la factura revertida no se informa
-        ledger.compute_import_services_txt()
-        self.assertFalse(ledger.REGINFO_CV_COMPRAS_IMPO_SERVICIOS)
-
-    def test_04_partial_reversal_net(self):
-        bill = self._create_ext_bill("INV-0003", 500.0)
-        self._create_ext_bill(
-            "NC-0003", 200.0, move_type="in_refund", doc_type=self.doc_nc_ext, reversed_entry=bill
-        )
-        self._fill_payment_data(bill, tax_amount=63.0)
-        ledger = self._create_ledger()
-        ledger.compute_import_services_txt()
-        lines = self._lines(ledger)
-        self.assertEqual(len(lines), 1)
-        self.assertEqual(lines[0][49:64], "000000000030000")
-        self.assertIn("INV-0003", ledger.message_ids[0].body)
-
-    def test_05_missing_data(self):
-        self._create_ext_bill("INV-0004", 100.0)
-        ledger = self._create_ledger()
-        with self.assertRaisesRegex(ValidationError, "fecha de ingreso del impuesto"):
-            ledger.compute_import_services_txt()
-
-    def test_06_regular_txt_unchanged(self):
-        bill = self._create_ext_bill("INV-0005", 100.0)
-        self._fill_payment_data(bill)
+    def test_03_refund_record(self):
+        self._create_ext_bill("CN-0002", 200.0, move_type="in_refund", doc_type=self.doc_nc_ext)
         ledger = self._create_ledger()
         ledger.compute_txt_data()
-        cbte, alicuotas = ledger.REGINFO_CV_CBTE, ledger.REGINFO_CV_ALICUOTAS
-        self.assertFalse(cbte)
-        ledger.compute_import_services_txt()
-        self.assertEqual(ledger.REGINFO_CV_CBTE, cbte)
-        self.assertEqual(ledger.REGINFO_CV_ALICUOTAS, alicuotas)
-        self.assertTrue(ledger.REGINFO_CV_COMPRAS_IMPO_SERVICIOS)
+        lines = self._cbte_lines(ledger)
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0][8:11], "038")
+        self.assertEqual(lines[0][104:119], "000000000020000")
+        self.assertEqual(lines[0][237:239], "0A")
+
+    def test_04_partner_identified_with_cuit(self):
+        partner = self.partner_ext.copy(
+            {
+                "name": "Proveedor Exterior con CUIT",
+                "l10n_latam_identification_type_id": self.env.ref("l10n_ar.it_cuit").id,
+                "vat": "55000002126",
+                "country_id": False,
+            }
+        )
+        self._create_ext_bill("123", 10.0, partner=partner)
+        ledger = self._create_ledger()
+        ledger.compute_txt_data()
+        self.assertEqual(self._cbte_lines(ledger)[0][54:74], "55000002126".rjust(20, "0"))
+
+    def test_05_missing_partner_country(self):
+        partner = self.partner_ext.copy(
+            {"name": "Proveedor sin país", "country_id": False, "vat": "ESB12345678"}
+        )
+        self._create_ext_bill("INV-0005", 100.0, partner=partner)
+        ledger = self._create_ledger()
+        with self.assertRaisesRegex(ValidationError, "CUIT del vendedor"):
+            ledger.compute_txt_data()
+
+    def test_06_number_without_digits_and_duplicates(self):
+        bill = self._create_ext_bill("ABC-XYZ", 10.0)
+        self._create_ext_bill("INV-12", 10.0)
+        self._create_ext_bill("IN-0-12", 20.0)
+        ledger = self._create_ledger()
+        ledger.compute_txt_data()
+        numbers = [line[16:36] for line in self._cbte_lines(ledger)]
+        self.assertIn("{:0>20d}".format(bill.id), numbers)
+        self.assertEqual(numbers.count("12".rjust(20, "0")), 2)
+        self.assertIn("Mismo tipo, número y CUIT", ledger.message_ids[0].body)
+
+    def test_07_draft_excluded(self):
+        bill = self._create_ext_bill("INV-0007", 10.0)
+        bill.button_draft()
+        ledger = self._create_ledger()
+        ledger.compute_txt_data()
+        self.assertFalse(self._cbte_lines(ledger))
