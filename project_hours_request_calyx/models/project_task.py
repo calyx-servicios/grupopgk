@@ -168,11 +168,13 @@ class ProjectTask(models.Model):
             root._validate_calyx_uat_branches(tree)
 
     def _validate_calyx_uat_branches(self, tree: Any) -> None:
-        """Exclude branch reservations from Configuraciones shared excess."""
+        """Keep each level-three branch's non-UAT work out of its UAT cupos.
+
+        In Configuraciones every level-three task limits its own subtree, so
+        the UAT cupos assigned below it are reserved within its cap.
+        """
         if "config_level" not in self._fields or not self.config_level:
             return
-        capacities = []
-        overages = []
         for branch in tree.filtered(lambda task: task.config_level == 3):
             reserve = sum(branch._get_calyx_uat_tree().mapped(
                 "estimated_uat_support_hours"
@@ -182,18 +184,14 @@ class ProjectTask(models.Model):
                 raise ValidationError(_(
                     "Los cupos UAT de una actividad superan su tope."
                 ))
-            capacities.append(available)
-            overages.append(max(
-                branch._get_calyx_non_uat_consumed() - available, 0.0,
-            ))
-        shared = max(
-            self._get_calyx_uat_total_cap() - self.calyx_uat_budget_hours
-            - sum(capacities), 0.0,
-        )
-        if float_compare(sum(overages), shared, precision_digits=2) > 0:
-            raise UserError(_(
-                "El exceso compartido no puede utilizar la reserva UAT."
-            ))
+            if float_compare(
+                branch._get_calyx_non_uat_consumed(), available,
+                precision_digits=2,
+            ) > 0:
+                raise UserError(_(
+                    "El consumo no UAT de «%(task)s» invade sus cupos UAT. "
+                    "Su tope disponible es %(available)s hs."
+                ) % {"task": branch.name, "available": available})
 
     def action_activate_calyx_uat(self) -> bool:
         """Atomically validate preparation and enable the strict reserve."""
