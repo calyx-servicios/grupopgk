@@ -55,9 +55,7 @@ class TestUatReservations(TestCalyxSaleProjectFromOrder):
         })
         parent = root
         if "config_level" in root._fields:
-            module = self._new_task(
-                root, "Module", task_type=False, hours_cap=20.0,
-            )
+            module = self._new_task(root, "Module", task_type=False)
             parent = self._new_task(
                 module, "Activity", task_type=False, hours_cap=20.0,
             )
@@ -178,10 +176,6 @@ class TestUatReservations(TestCalyxSaleProjectFromOrder):
         self.assertEqual(root.calyx_uat_state, "preparation")
         self.assertEqual(old_line.timesheet_segment, "development")
         root.hours_cap = 21.0
-        if "config_level" in root._fields:
-            # Caps cascade: the level-3 branch and its module grow as well.
-            first.parent_id.parent_id.hours_cap = 21.0
-            first.parent_id.hours_cap = 21.0
         root.action_activate_calyx_uat()
         self.assertEqual(old_line.timesheet_segment, "development")
 
@@ -331,10 +325,10 @@ class TestUatReservations(TestCalyxSaleProjectFromOrder):
                 "estimated_uat_support_hours": 1.0,
             })
 
-    def test_hierarchy_branch_cannot_borrow_uat_reservation(
+    def test_hierarchy_shared_excess_cannot_borrow_uat_reservation(
         self,
     ) -> None:
-        """Reserved UAT reduces the non-UAT capacity of its level-3 branch."""
+        """Reserved UAT reduces both branch caps and the shared allowance."""
         if "config_level" not in self.env["project.task"]._fields:
             self.skipTest("Configurations hierarchy is not installed")
         _, root, first, second = self._prepare_reservation()
@@ -348,7 +342,7 @@ class TestUatReservations(TestCalyxSaleProjectFromOrder):
         root.action_activate_calyx_uat()
         first.stage_id = self.dev_stage
         first.estimated_dev_hours = 30.0
-        self._charge(first, 6.0)
+        self._charge(first, 10.0)
         with self.assertRaises(UserError), self.env.cr.savepoint():
             self._charge(first, 0.5)
 
@@ -392,9 +386,7 @@ def check_concurrent_allocations(env: Any) -> None:
     )
     parent = root
     if "config_level" in task_model._fields:
-        module = create_task(
-            "Concurrent module", parent_id=root.id, hours_cap=20.0,
-        )
+        module = create_task("Concurrent module", parent_id=root.id)
         parent = create_task(
             "Concurrent activity", parent_id=module.id, hours_cap=20.0,
         )
