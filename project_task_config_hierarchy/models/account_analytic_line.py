@@ -1,9 +1,10 @@
 from odoo import _, api, models
 from odoo.exceptions import UserError
+from odoo.tools.float_utils import float_compare
 
 
 class AccountAnalyticLine(models.Model):
-    """Accept hierarchy timesheets on levels 3 and 4 within cascading caps."""
+    """Enforce level-specific task timesheet caps."""
 
     _inherit = "account.analytic.line"
 
@@ -24,20 +25,49 @@ class AccountAnalyticLine(models.Model):
             )
 
     def _validate_configuration_caps(self):
-        """Keep each charged task within the caps of levels 3, 2 and 1."""
-        tasks = self.mapped("task_id").sudo().filtered("config_level")
-        self._lock_configuration_roots(tasks)
-        tasks._check_config_consumption()
+        """Enforce the root cap and shared excess across level-three tasks."""
+        roots = self._get_configuration_roots(self.mapped("task_id"))
+        self._lock_configuration_roots(self.mapped("task_id"))
+        for root in roots:
+            consumed = root._get_budget_consumed_hours()
+            if float_compare(
+                consumed,
+                root.hours_cap,
+                precision_digits=2,
+            ) > 0:
+                raise UserError(_(
+                    "La carga supera el tope global de %(cap)s hs "
+                    "(consumido: %(consumed)s hs)."
+                ) % {"cap": root.hours_cap, "consumed": consumed})
+            level_three = self.env["project.task"].sudo().search([
+                ("id", "child_of", root.id),
+                ("config_level", "=", 3),
+            ])
+            allocated = sum(level_three.mapped("hours_cap"))
+            shared_allowance = max(root.hours_cap - allocated, 0.0)
+            branch_overage = sum(
+                max(task._get_budget_consumed_hours() - task.hours_cap, 0.0)
+                for task in level_three
+            )
+            if float_compare(
+                branch_overage,
+                shared_allowance,
+                precision_digits=2,
+            ) > 0:
+                raise UserError(_(
+                    "La carga excede el tope asignado de las tareas de nivel "
+                    "3 y la bolsa adicional compartida."
+                ))
 
     def _check_configuration_timesheet_targets(self, tasks):
-        """Reject timesheets on levels 1 and 2, which only split caps."""
+        """Reject timesheets on the non-chargeable levels two and three."""
         blocked = tasks.sudo().filtered(
-            lambda task: task.config_level in (1, 2)
+            lambda task: task.config_level in (2, 3)
         )
         if blocked:
             raise UserError(_(
-                "En Configuraciones las horas se cargan en tareas de nivel 3 "
-                "o 4. Los niveles 1 y 2 solo reparten topes."
+                "Las horas solo se pueden cargar en subtareas de nivel 4 de "
+                "Configuraciones."
             ))
 
     @api.model_create_multi
