@@ -1,10 +1,10 @@
 {
     "name": "Project Task Configurations Hierarchy",
-    "summary": "Four-level task hierarchy with shared hours caps",
+    "summary": "Four-level task hierarchy with cascading hours caps",
     "author": "Calyx Servicios S.A.",
     "license": "AGPL-3",
     "category": "Project",
-    "version": "15.0.1.0.2",
+    "version": "15.0.2.0.0",
     "installable": True,
     "application": False,
     "depends": [
