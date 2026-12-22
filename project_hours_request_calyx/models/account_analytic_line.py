@@ -23,7 +23,10 @@ class AccountAnalyticLine(models.Model):
         if values.get("timesheet_segment") == "uat_support":
             task = self.env["project.task"].browse(values["task_id"])
             root = task._get_calyx_uat_root()
-            if root and root.calyx_uat_state != "active":
+            if (
+                root and root.calyx_uat_state != "active"
+                and not task._calyx_uat_without_reserve()
+            ):
                 raise UserError(_(
                     "El PM debe activar la reserva contractual UAT antes "
                     "de cargar horas."
