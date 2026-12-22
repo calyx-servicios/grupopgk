@@ -211,6 +211,24 @@ class ProjectTask(models.Model):
         tarea con reglas propias. None aplica las reglas de tope y margen."""
         return None
 
+    def _uses_segment_caps(self):
+        """Return whether timesheets are limited per segment plus Margin.
+
+        Development tasks outside a global cap use segment caps. Other
+        modules can exclude tasks governed by a cap of their own.
+        """
+        self.ensure_one()
+        return (
+            self.task_type == "development"
+            and not self._get_global_hours_cap_root()
+        )
+
+    def _apply_approved_hours_request(self, request):
+        """Gancho para otros módulos: amplía el tope por una solicitud global
+        aprobada. Por defecto suma las horas al tope de la propia tarea."""
+        self.ensure_one()
+        self.hours_cap += request.requested_hours
+
     def _uses_segment_margin(self):
         """Return whether additional hours come from the segment Margin.
 

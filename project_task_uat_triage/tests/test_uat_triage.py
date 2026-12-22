@@ -53,7 +53,7 @@ class TestUatTriage(TestCalyxSaleProjectFromOrder):
         if "config_level" in root._fields:
             module = self.env["project.task"].create({
                 "name": "UAT module", "description": "Module",
-                "project_id": project.id, "parent_id": root.id,
+                "project_id": project.id, "parent_id": root.id, "hours_cap": 20,
             })
             parent = self.env["project.task"].create({
                 "name": "UAT activity", "description": "Activity",

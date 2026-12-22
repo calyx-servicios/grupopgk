@@ -6,11 +6,15 @@
         <field name="inherit_id" ref="project_hours_request.view_task_form2_hours_request"/>
         <field name="arch" type="xml">
             <field name="hours_cap" position="attributes">
-                <attribute name="attrs">{'invisible': ['|', ('config_level', '=', 4), '&amp;', ('config_level', '=', 0), ('parent_id', '!=', False)], 'readonly': ['|', ('config_level', 'in', [1, 4]), '&amp;', ('config_level', 'in', [2, 3]), ('id', '!=', False)]}</attribute>
+                <attribute name="attrs">{'invisible': ['|', ('config_level', '=', 4), '&amp;', ('config_level', '=', 0), ('parent_id', '!=', False)], 'readonly': ['|', ('config_level', '=', 1), '&amp;', ('config_level', 'in', [2, 3]), ('config_can_edit_cap', '=', False)]}</attribute>
             </field>
             <field name="hours_cap" position="after">
                 <field name="config_level" readonly="1"/>
-                <field name="config_available_hours" attrs="{'invisible': [('config_level', 'not in', [3, 4])] }" readonly="1"/>
+                <field name="config_can_edit_cap" invisible="1"/>
+                <field name="config_unallocated_hours" widget="float_time" readonly="1"
+                    attrs="{'invisible': [('config_level', 'not in', [1, 2])]}"/>
+                <field name="config_available_hours" widget="float_time" readonly="1"
+                    attrs="{'invisible': [('config_level', '=', 0)]}"/>
             </field>
             <page name="sub_tasks_page" position="attributes">
                 <attribute name="attrs">{'invisible': ['|', ('allow_subtasks', '=', False), ('config_level', '=', 4)]}</attribute>
