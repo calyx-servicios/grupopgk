@@ -7,13 +7,13 @@
         <field name="arch" type="xml">
             <header position="inside">
                 <button name="action_activate_calyx_uat" type="object" string="Activar reserva UAT"
-                    attrs="{'invisible': ['|', '|', ('is_calyx_sale_root', '=', False), ('can_manage_calyx_uat', '=', False), ('calyx_uat_state', '=', 'active')]}"/>
+                    attrs="{'invisible': ['|', '|', '|', ('is_calyx_sale_root', '=', False), ('can_manage_calyx_uat', '=', False), ('calyx_uat_state', '=', 'active'), ('calyx_uat_budget_hours', '=', 0)]}"/>
             </header>
             <field name="calyx_budget_hours" position="after">
                 <field name="can_manage_calyx_uat" invisible="1"/>
                 <field name="calyx_uat_quote_snapshot" invisible="1"/>
                 <field name="calyx_uat_state"
-                    attrs="{'invisible': [('is_calyx_sale_root', '=', False)]}"/>
+                    attrs="{'invisible': ['|', ('is_calyx_sale_root', '=', False), ('calyx_uat_budget_hours', '=', 0)]}"/>
                 <field name="calyx_uat_budget_hours" widget="float_time"
                     attrs="{'invisible': [('is_calyx_sale_root', '=', False)], 'readonly': [('can_manage_calyx_uat', '=', False)]}"/>
                 <field name="calyx_uat_allocated_hours" widget="float_time"
