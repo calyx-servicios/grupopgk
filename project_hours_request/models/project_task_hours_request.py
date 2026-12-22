@@ -161,12 +161,6 @@ class ProjectTaskHoursRequest(models.Model):
                     raise UserError(_(
                         "UAT/Soporte no admite ampliaciones de otras bolsas."
                     ))
-                # Otros módulos pueden definir su propio tipo de solicitud para
-                # sus tareas (devuelven los valores a completar, o None).
-                custom_vals = task._prepare_hours_request_vals(vals)
-                if custom_vals is not None:
-                    vals.update(custom_vals)
-                    continue
                 if task._uses_segment_margin():
                     segment = vals.get("segment") or "development"
                     if (
@@ -296,7 +290,7 @@ class ProjectTaskHoursRequest(models.Model):
             # Margin is enabled per segment by _get_approved_margin_hours();
             # only global requests extend the task's hours cap.
             if rec.global_cap_request:
-                rec.task_id._apply_approved_hours_request(rec)
+                rec.task_id.hours_cap += rec.requested_hours
             rec.with_context(hours_request_workflow=True).write({
                 "state": "approved",
                 "approved_by": self.env.user.id,

@@ -50,9 +50,9 @@ consumir 2 cada una, pero ninguna puede superar su cupo. Las horas UAT sin
 asignar siguen reservadas y no se liberan al trabajo normal.
 
 Se conservan el tope global y los controles de la jerarquia. La reserva de
-cada actividad de nivel 3 se descuenta de su tope: el trabajo no UAT de esa
-rama no puede usar sus cupos UAT. Una ampliacion aprobada aumenta la
-capacidad no UAT, nunca la reserva UAT.
+cada actividad de nivel 3 se descuenta de su capacidad no UAT, y la reserva
+no asignada tampoco se presta al exceso compartido. Una ampliacion global
+existente aumenta la capacidad no UAT, nunca la reserva UAT.
 
 Las correcciones de duracion conservan el tramo historico. Los cambios de
 estado no reclasifican horas previas; quitar o falsificar el tramo y trasladar
