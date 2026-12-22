@@ -8,6 +8,7 @@ class HrEmployee(models.Model):
     no_timesheet = fields.Boolean(
         string='Does Not Use Timesheets',
         default=False,
+        groups='hr.group_hr_user',
         help='El informe de consolidación ignora las horas de este empleado. '
              'Para quienes no cargan parte de horas y cuyo costo llega por '
              'factura de proveedor.',

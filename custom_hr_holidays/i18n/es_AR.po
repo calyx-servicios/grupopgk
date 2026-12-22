@@ -144,12 +144,6 @@ msgid "Superó los %s días que tiene disponibles."
 msgstr ""
 
 #. module: custom_hr_holidays
-#: code:addons/custom_hr_holidays/models/hr_leave.py:0
-#, python-format
-msgid "The start date of the holiday must be a {}."
-msgstr "El dia de inicio de vacaciones debe ser {}."
-
-#. module: custom_hr_holidays
 #: model:ir.model.fields,help:custom_hr_holidays.field_hr_leave_allocation__state
 msgid ""
 "The status is set to 'To Submit', when an allocation request is created.\n"
