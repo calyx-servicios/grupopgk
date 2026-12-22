@@ -23,6 +23,19 @@ Custom Hr Holidays
 
 This module customizes the vacation request
 
+Vacation start date and holidays
+================================
+
+For vacation leave types with a configured start weekday:
+
+* A vacation cannot start on a holiday. Holidays are taken from Time Off >
+  Public Holidays and from the Timesheets holidays calendar, for the employee
+  company and working calendar.
+* When the configured weekday falls on one or more consecutive holidays, the
+  vacation may start on the next working day.
+* The holiday rule applies to every user, on create, when dates change and on
+  approval. Time Off managers remain exempt from the other vacation rules.
+
 Install
 =======
 
