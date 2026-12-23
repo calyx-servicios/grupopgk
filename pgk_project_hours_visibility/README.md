@@ -7,10 +7,10 @@ Restringe por grupo de usuario qué campos de horas de la tarea (`project.task`)
 | Developer | Horas Estimadas Dev |
 | Deployer | Horas Estimada Deploy |
 | Funcional | Horas Estimada Funcional Pruebas, Horas UAT/Soporte, UAT/Soporte consumidas y disponibles, Horas disponibles |
-| PM / Líder Técnico / Scrum Master (todos) | Todos, incluido Horas Margen |
-| Sin grupo de rol | Todos |
+| PM / Líder Técnico / Scrum Master (todos) | Todos, incluidos Horas Margen y Tope de horas |
+| Sin grupo de rol | Todos, incluidos Horas Margen y Tope de horas |
 
-El Nivel de Configuración no se restringe. Quién puede editar cada campo no cambia: sigue en `project_hours_request`.
+El Nivel de Configuración no se restringe. «Tope de horas actual» del asistente «Solicitar horas adicionales» toma el tope de la tarea y sigue la misma regla. Quién puede editar cada campo no cambia: sigue en `project_hours_request`.
 
 ## Configuración
 
