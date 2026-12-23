@@ -610,7 +610,7 @@ class AccountConsolidationReport(models.Model):
             "|",
             ("timesheet_id", "!=", False),
             ("employee_id", "!=", False),
-        ]).filtered(lambda line: not line.employee_id.no_timesheet)
+        ]).filtered(lambda line: not line.employee_id.sudo().no_timesheet)
         if not lines:
             return
 
@@ -804,7 +804,7 @@ class AccountConsolidationReport(models.Model):
         _t = _time.time()
 
         for analytic_line in analytic_lines:
-            if analytic_line.employee_id.no_timesheet:
+            if analytic_line.employee_id.sudo().no_timesheet:
                 continue
             _acc = analytic_line.account_id.id
             if _debit_by_account.get(_acc, 0) == 0 and _credit_by_account.get(_acc, 0) == 0:
@@ -1123,7 +1123,7 @@ class AccountConsolidationReport(models.Model):
 
             total = 0.0
             for analytic_line in analytic_lines:
-                if analytic_line.employee_id.no_timesheet:
+                if analytic_line.employee_id.sudo().no_timesheet:
                     continue
                 amount = float_round(
                     self._convert_amount(analytic_line, move_data, comp_to_period),
@@ -1222,7 +1222,7 @@ class AccountConsolidationReport(models.Model):
 
         vals_to_create = []
         for analytic_line in all_timesheet_lines:
-            if analytic_line.employee_id.no_timesheet:
+            if analytic_line.employee_id.sudo().no_timesheet:
                 continue
             project = projects_by_account_ts.get(analytic_line.account_id.id)
             if not project:
