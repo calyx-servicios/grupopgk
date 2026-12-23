@@ -21,6 +21,7 @@ ROLE_HOURS_FIELDS = frozenset({
     "uat_remaining_hours",
     "config_available_hours",
     "margin_hours",
+    "hours_cap",
 })
 
 
@@ -42,6 +43,7 @@ class ProjectTask(models.Model):
     uat_remaining_hours = fields.Float(groups=FUNCTIONAL_GROUPS)
     config_available_hours = fields.Float(groups=FUNCTIONAL_GROUPS)
     margin_hours = fields.Float(groups=MANAGEMENT_GROUPS)
+    hours_cap = fields.Float(groups=MANAGEMENT_GROUPS)
 
     def _fetch_field(self, field):
         """Let server-side rules read role fields hidden from the user."""
