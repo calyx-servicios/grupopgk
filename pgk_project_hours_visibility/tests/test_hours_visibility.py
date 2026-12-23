@@ -15,7 +15,8 @@ FUNCTIONAL_FIELDS = {
     "config_available_hours",
 }
 ALL_FIELDS = (
-    DEV_FIELDS | DEPLOY_FIELDS | FUNCTIONAL_FIELDS | {"margin_hours"}
+    DEV_FIELDS | DEPLOY_FIELDS | FUNCTIONAL_FIELDS
+    | {"margin_hours", "hours_cap"}
 )
 VISIBLE_BY_ROLE = {
     "developer": DEV_FIELDS,
@@ -88,6 +89,7 @@ class TestHoursVisibility(TransactionCase):
             "estimated_deploy_hours": 2.0,
             "estimated_functional_test_hours": 1.0,
             "margin_hours": 1.0,
+            "hours_cap": 8.0,
         })
 
     def test_fields_get_and_export_follow_role(self):
@@ -188,3 +190,26 @@ class TestHoursVisibility(TransactionCase):
         task.invalidate_cache()
         task.read(["can_request_additional_hours"])
         self.assertEqual(task._get_planned_hours("deploy"), 2.0)
+        self.assertEqual(task.hours_cap, 8.0)
+
+    def test_hours_request_wizard_follows_role(self):
+        """The wizard opens for every role; its related cap follows the task.
+
+        A related field inherits the groups of its target, so the current cap
+        shown in the wizard is hidden from the same roles as the task cap.
+        """
+        Wizard = self.env["project.task.hours.request.wizard"]
+        for role, visible in VISIBLE_BY_ROLE.items():
+            with self.subTest(role=role):
+                wizard = Wizard.with_user(self.users[role]).create({
+                    "task_id": self.task.id,
+                    "requested_hours": 1.0,
+                    "reason": "Visibility check",
+                })
+                arch = wizard.fields_view_get(view_type="form")["arch"]
+                in_view = "current_hours_cap" in etree.fromstring(
+                    arch,
+                ).xpath("//field/@name")
+                self.assertEqual(in_view, "hours_cap" in visible)
+                if "hours_cap" in visible:
+                    self.assertEqual(wizard.current_hours_cap, 8.0)
