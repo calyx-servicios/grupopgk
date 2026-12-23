@@ -4,6 +4,19 @@ from odoo.tools import float_compare
 import calendar
 from datetime import timedelta, datetime, date
 from dateutil.relativedelta import relativedelta
+from pytz import timezone, utc
+
+WEEKDAYS = {
+    "monday": 0,
+    "tuesday": 1,
+    "wednesday": 2,
+    "thursday": 3,
+    "friday": 4,
+    "saturday": 5,
+    "sunday": 6,
+}
+# Ventana de búsqueda de feriados alrededor de la fecha de inicio.
+MAX_HOLIDAY_LOOKUP_DAYS = 14
 
 
 class HrLeave(models.Model):
@@ -86,12 +99,19 @@ class HrLeave(models.Model):
             else:
                 pass
 
+    VACATION_START_FIELDS = {
+        "date_from",
+        "date_to",
+        "request_date_from",
+        "holiday_status_id",
+        "employee_id",
+    }
+
     @api.model_create_multi
     def create(self, vals_list):
-        should_check_mudanza_quota = not self.env.user.has_group(
-            "hr_holidays.group_hr_holidays_manager"
-        )
-        if not self.env.user.has_group("hr_holidays.group_hr_holidays_manager"):
+        is_manager = self.env.user.has_group("hr_holidays.group_hr_holidays_manager")
+        should_check_mudanza_quota = not is_manager
+        if not is_manager:
             for vals in vals_list:
                 holiday_status_id = vals.get("holiday_status_id")
                 if not holiday_status_id:
@@ -101,22 +121,31 @@ class HrLeave(models.Model):
                 if not self._is_vacation_leave_type(holiday_status):
                     continue
                 self.check_date_range([vals])
-                self.check_start_day([vals])
         leaves = super(HrLeave, self).create(vals_list)
+        leaves._check_vacation_start_date(check_weekday=not is_manager)
         leaves._check_mudanza_company_context()
         if should_check_mudanza_quota:
             leaves._check_mudanza_available_days()
         return leaves
 
     def write(self, vals):
-        should_check_mudanza_quota = not self.env.user.has_group(
-            "hr_holidays.group_hr_holidays_manager"
-        )
+        is_manager = self.env.user.has_group("hr_holidays.group_hr_holidays_manager")
+        should_check_mudanza_quota = not is_manager
         result = super(HrLeave, self).write(vals)
+        if self.VACATION_START_FIELDS.intersection(vals):
+            self._check_vacation_start_date(check_weekday=not is_manager)
         self._check_mudanza_company_context()
         if should_check_mudanza_quota:
             self._check_mudanza_available_days()
         return result
+
+    def action_approve(self):
+        self._check_vacation_start_date(check_weekday=False)
+        return super().action_approve()
+
+    def action_validate(self):
+        self._check_vacation_start_date(check_weekday=False)
+        return super().action_validate()
 
     def _is_vacation_leave_type(self, holiday_status):
         name = (holiday_status.name or "").lower()
@@ -207,43 +236,89 @@ class HrLeave(models.Model):
                     % round(available_days, 2)
                 )
 
-    def check_start_day(self, vals_list):
-        # Mapeo de los días de la semana de inglés a español
-        day_map = {
-            "monday": 0,
-            "tuesday": 1,
-            "wednesday": 2,
-            "thursday": 3,
-            "friday": 4,
-            "saturday": 5,
-            "sunday": 6,
-        }
-        for vals in vals_list:
-            holiday_status_id = vals.get("holiday_status_id")
-            date_from = vals.get("date_from")
+    def _get_vacation_start_date(self):
+        self.ensure_one()
+        if self.request_date_from:
+            return self.request_date_from
+        if not self.date_from:
+            return False
+        tz = timezone(self.employee_id.tz or self.env.user.tz or "UTC")
+        return utc.localize(self.date_from).astimezone(tz).date()
 
-            holiday_status = self.env["hr.leave.type"].search(
-                [
-                    ("id", "=", holiday_status_id),
-                    ("time_type", "=", "other"),
-                ]
-            )
-            if holiday_status and date_from:
-                start_date = holiday_status.assign_start_date
+    def _get_next_vacation_working_day(self, day, holidays, working_weekdays):
+        self.ensure_one()
+        for _offset in range(MAX_HOLIDAY_LOOKUP_DAYS):
+            if self.employee_id._is_vacation_working_day(day, holidays, working_weekdays):
+                return day
+            day += timedelta(days=1)
+        return day
 
-                # Obtener el día de la semana de date_from (0=Monday, 6=Sunday)
-                date_from_obj = datetime.strptime(date_from, "%Y-%m-%d %H:%M:%S").date()
-                day_of_week = date_from_obj.weekday()
+    def _is_vacation_start_weekday_allowed(self, start, assigned_weekday, holidays, working_weekdays):
+        """The start must be the configured weekday, or the first working day
+        after one or more consecutive holidays that begin on that weekday."""
+        self.ensure_one()
+        if start.weekday() == assigned_weekday:
+            return True
+        day = start - timedelta(days=1)
+        for _offset in range(MAX_HOLIDAY_LOOKUP_DAYS):
+            if day in holidays:
+                if day.weekday() == assigned_weekday:
+                    return True
+            elif day.weekday() in working_weekdays:
+                return False
+            day -= timedelta(days=1)
+        return False
 
-                assign_start_day = day_map[start_date.lower()]
+    def _get_vacation_start_error(self, check_weekday):
+        self.ensure_one()
+        leave_type = self.holiday_status_id
+        if (
+            self.state in ("refuse", "cancel")
+            or self.holiday_type != "employee"
+            or not self.employee_id
+            or not leave_type.assign_start_date
+            or not self._is_vacation_leave_type(leave_type)
+        ):
+            return False
+        start = self._get_vacation_start_date()
+        if not start:
+            return False
 
-                result = self.check_date_from(date_from)
-                # Verificar si el día de inicio es el mismo que assign_start_date
-                day = start_date.capitalize()
-                if not result and day_of_week != assign_start_day:
-                    raise ValidationError(_('The start date of the holiday must be a {}.'.format(day)))
-                else:
-                    pass
+        employee = self.employee_id
+        holidays = employee._get_vacation_holiday_dates(
+            start - timedelta(days=MAX_HOLIDAY_LOOKUP_DAYS),
+            start + timedelta(days=MAX_HOLIDAY_LOOKUP_DAYS),
+        )
+        working_weekdays = employee._get_vacation_working_weekdays()
+
+        if start in holidays:
+            next_day = self._get_next_vacation_working_day(start, holidays, working_weekdays)
+            return _(
+                "Las vacaciones no pueden comenzar en un feriado (%(holiday)s). "
+                "Pueden comenzar el siguiente día hábil: %(next_day)s."
+            ) % {
+                "holiday": start.strftime("%d/%m/%Y"),
+                "next_day": next_day.strftime("%d/%m/%Y"),
+            }
+
+        assigned_weekday = WEEKDAYS[leave_type.assign_start_date]
+        if check_weekday and not self._is_vacation_start_weekday_allowed(
+            start, assigned_weekday, holidays, working_weekdays
+        ):
+            day_label = dict(
+                leave_type._fields["assign_start_date"]._description_selection(self.env)
+            ).get(leave_type.assign_start_date, leave_type.assign_start_date)
+            return _(
+                "La fecha de inicio de las vacaciones debe ser %s, o el siguiente "
+                "día hábil si ese día es feriado."
+            ) % day_label.lower()
+        return False
+
+    def _check_vacation_start_date(self, check_weekday=True):
+        for leave in self:
+            error = leave._get_vacation_start_error(check_weekday)
+            if error:
+                raise ValidationError(error)
 
     def check_date_range(self, vals_list):
         for vals in vals_list:
@@ -267,50 +342,44 @@ class HrLeave(models.Model):
                     ("state", "=", "validate"),
                 ]
             )
-            if allocation:
-                for alloc in allocation:
-                    alloc_date_from = alloc.date_from
-                    alloc_date_to = alloc.date_to
-
-                    if (
-                        alloc_date_from
-                        and alloc_date_to
-                        and date_from_obj
-                        and date_to_obj
-                    ):
-                        if (
-                            date_from_obj >= alloc_date_from
-                            and date_to_obj <= alloc_date_to
-                        ):
-                            # Verificar que la cantidad de dias pedidos no son mas que los asignados
-                            if number_of_days <= alloc.number_of_days:
-                                # Verificar si el número de días solicitados es un múltiplo de 7
-                                if alloc.number_of_days >= 14:
-                                    if int(number_of_days) not in range(
-                                        7, int(alloc.number_of_days) + 1, 7
-                                    ):
-                                        raise ValidationError(
-                                            "Los días solicitados deben ser en bloques de 7 días"
-                                        )
-                                elif number_of_days != alloc.number_of_days:
-                                    raise ValidationError(
-                                        _("Debe tomar exactamente %s días.")
-                                        % int(alloc.number_of_days)
-                                    )
-                            else:
-                                raise ValidationError(
-                                    _("Superó los %s días que tiene disponibles.")
-                                    % int(alloc.number_of_days)
-                                )
-                        else:
-                            raise ValidationError(
-                                _("El rango de fechas debe estar entre %s y %s.")
-                                % (alloc_date_from, alloc_date_to)
-                            )
-                    else:
-                        pass
-            else:
+            if not allocation:
                 raise ValidationError(_("No validated assignments found"))
+            dated_allocations = allocation.filtered(
+                lambda alloc: alloc.date_from and alloc.date_to
+            )
+            if not dated_allocations or not (date_from_obj and date_to_obj):
+                continue
+            # Basta con que la solicitud entre en el período de una asignación.
+            matching = dated_allocations.filtered(
+                lambda alloc: alloc.date_from <= date_from_obj
+                and date_to_obj <= alloc.date_to
+            )
+            if not matching:
+                alloc = dated_allocations.sorted("date_from", reverse=True)[0]
+                raise ValidationError(
+                    _("El rango de fechas debe estar entre %s y %s.")
+                    % (alloc.date_from, alloc.date_to)
+                )
+            alloc = matching.sorted("date_from", reverse=True)[0]
+            # Verificar que la cantidad de dias pedidos no son mas que los asignados
+            if number_of_days > alloc.number_of_days:
+                raise ValidationError(
+                    _("Superó los %s días que tiene disponibles.")
+                    % int(alloc.number_of_days)
+                )
+            # Verificar si el número de días solicitados es un múltiplo de 7
+            if alloc.number_of_days >= 14:
+                if int(number_of_days) not in range(
+                    7, int(alloc.number_of_days) + 1, 7
+                ):
+                    raise ValidationError(
+                        "Los días solicitados deben ser en bloques de 7 días"
+                    )
+            elif number_of_days != alloc.number_of_days:
+                raise ValidationError(
+                    _("Debe tomar exactamente %s días.")
+                    % int(alloc.number_of_days)
+                )
 
     def check_correct_allocation(self, holiday_status_id, employee_id):
         all_allocation = self.env["hr.leave.allocation"].search(
@@ -338,24 +407,3 @@ class HrLeave(models.Model):
 
         else:
             pass
-
-    def check_date_from(self, date_from):
-        # Verificamos que la fecha de inicio si no es lunes que se fije que ese lunes no es feriado.
-        # Por ejemplo la fecha de inicio es un martes y el lunes anterior es feriado, en ese caso debe dejar cargar vacaciones
-        calendar_holidays = self.env["calendar.holidays.timesheets"].search([])
-        date_from_obj = datetime.strptime(
-            date_from, "%Y-%m-%d %H:%M:%S"
-        ).date() - timedelta(days=1)
-        all_holiday_dates = []
-        for holiday in calendar_holidays:
-            holiday_start_date = (
-                holiday.start_date.date()
-                if isinstance(holiday.start_date, datetime)
-                else holiday.start_date
-            )
-            if holiday_start_date == date_from_obj:
-                return True
-
-        return False
-
-

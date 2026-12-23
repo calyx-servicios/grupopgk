@@ -25,7 +25,8 @@ Operacion
    de la raiz con validacion y registro en el chatter.
 3. El PM asigna Horas UAT/Soporte a las tareas Desarrollo cobrables. La suma
    de cupos, incluidos los de tareas archivadas, no puede superar la reserva.
-   En Configuraciones los cupos corresponden al nivel 4, no a contenedores.
+   En Configuraciones los cupos van en tareas de Desarrollo de nivel 3 o 4,
+   nunca en la raiz (nivel 1) ni en los modulos (nivel 2).
 4. Desde la raiz, el PM pulsa Activar reserva UAT. La activacion valida
    asignaciones, consumo previo, contrato y limites de las ramas.
 5. Toda nueva carga en UAT Cliente consume exclusivamente el cupo UAT de
@@ -41,6 +42,15 @@ asignacion y horas sin asignar. Los cupos son valores propios de cada tarea,
 no sumas que sustituyen las estimaciones del padre. Al duplicar una tarea,
 el nuevo cupo UAT empieza en cero.
 
+OV sin Horas UAT/Soporte
+------------------------
+
+Si la linea de la OV no define Horas UAT/Soporte no hay reserva: no hace
+falta activar nada (el boton Activar reserva UAT no se muestra) y las horas
+UAT se cargan en tareas de Desarrollo de nivel 3 o 4 aunque no tengan cupo.
+Salen del tope de la tarea y, por herencia, de sus niveles 2 y 1. Si la tarea
+tiene un cupo UAT, ese cupo tambien limita sus horas UAT.
+
 Ejemplo y limites
 -----------------
 
@@ -50,9 +60,9 @@ consumir 2 cada una, pero ninguna puede superar su cupo. Las horas UAT sin
 asignar siguen reservadas y no se liberan al trabajo normal.
 
 Se conservan el tope global y los controles de la jerarquia. La reserva de
-cada actividad de nivel 3 se descuenta de su capacidad no UAT, y la reserva
-no asignada tampoco se presta al exceso compartido. Una ampliacion global
-existente aumenta la capacidad no UAT, nunca la reserva UAT.
+cada actividad de nivel 3 se descuenta de su tope: el trabajo no UAT de esa
+rama no puede usar sus cupos UAT. Una ampliacion aprobada aumenta la
+capacidad no UAT, nunca la reserva UAT.
 
 Las correcciones de duracion conservan el tramo historico. Los cambios de
 estado no reclasifican horas previas; quitar o falsificar el tramo y trasladar

@@ -27,10 +27,12 @@ class TestUatReservations(TestCalyxSaleProjectFromOrder):
             "name": "UAT Reservation Worker", "user_id": cls.worker.id,
         })
 
-    def _prepare_reservation(self) -> Tuple[Any, Any, Any, Any]:
+    def _prepare_reservation(
+        self, uat_hours: float = 4.0,
+    ) -> Tuple[Any, Any, Any, Any]:
         """Quote twenty hours with four included UAT hours and two tasks."""
         order, line = self._create_order()
-        line.write({"contrated_hours": 20.0, "uat_support_hours": 4.0})
+        line.write({"contrated_hours": 20.0, "uat_support_hours": uat_hours})
         amount = order.amount_total
         order.action_confirm()
         self.assertEqual(order.amount_total, amount)
@@ -55,7 +57,9 @@ class TestUatReservations(TestCalyxSaleProjectFromOrder):
         })
         parent = root
         if "config_level" in root._fields:
-            module = self._new_task(root, "Module", task_type=False)
+            module = self._new_task(
+                root, "Module", task_type=False, hours_cap=20.0,
+            )
             parent = self._new_task(
                 module, "Activity", task_type=False, hours_cap=20.0,
             )
@@ -176,6 +180,10 @@ class TestUatReservations(TestCalyxSaleProjectFromOrder):
         self.assertEqual(root.calyx_uat_state, "preparation")
         self.assertEqual(old_line.timesheet_segment, "development")
         root.hours_cap = 21.0
+        if "config_level" in root._fields:
+            # Caps cascade: the level-3 branch and its module grow as well.
+            first.parent_id.parent_id.hours_cap = 21.0
+            first.parent_id.hours_cap = 21.0
         root.action_activate_calyx_uat()
         self.assertEqual(old_line.timesheet_segment, "development")
 
@@ -325,10 +333,10 @@ class TestUatReservations(TestCalyxSaleProjectFromOrder):
                 "estimated_uat_support_hours": 1.0,
             })
 
-    def test_hierarchy_shared_excess_cannot_borrow_uat_reservation(
+    def test_hierarchy_branch_cannot_borrow_uat_reservation(
         self,
     ) -> None:
-        """Reserved UAT reduces both branch caps and the shared allowance."""
+        """Reserved UAT reduces the non-UAT capacity of its level-3 branch."""
         if "config_level" not in self.env["project.task"]._fields:
             self.skipTest("Configurations hierarchy is not installed")
         _, root, first, second = self._prepare_reservation()
@@ -342,7 +350,65 @@ class TestUatReservations(TestCalyxSaleProjectFromOrder):
         root.action_activate_calyx_uat()
         first.stage_id = self.dev_stage
         first.estimated_dev_hours = 30.0
-        self._charge(first, 10.0)
+        self._charge(first, 6.0)
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            self._charge(first, 0.5)
+
+    def _hierarchy_or_skip(self) -> None:
+        """Skip when the four-level Configuraciones tree is not installed."""
+        if "config_level" not in self.env["project.task"]._fields:
+            self.skipTest("Configurations hierarchy is not installed")
+
+    def test_level_three_development_task_takes_a_uat_cupo(self) -> None:
+        """Cupos go to N3 and N4 within the reservation, never to N1 or N2."""
+        self._hierarchy_or_skip()
+        _, root, first, second = self._prepare_reservation()
+        activity = first.parent_id
+        module = activity.parent_id
+        second.estimated_uat_support_hours = 0.0
+        activity.hours_cap = 5.0
+        development = self._new_task(
+            module, "Desarrollo de Inventario", stage_id=self.dev_stage.id,
+            hours_cap=15.0,
+        )
+        self.assertEqual(development.config_level, 3)
+        development.estimated_uat_support_hours = 2.0
+        self.assertEqual(root.calyx_uat_allocated_hours, 4.0)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            development.estimated_uat_support_hours = 3.0
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            module.write({
+                "task_type": "development",
+                "estimated_uat_support_hours": 1.0,
+            })
+        root.action_activate_calyx_uat()
+        self._charge(development, 13.0)
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            self._charge(development, 0.5)
+        development.stage_id = self.uat_stage
+        self._charge(development, 2.0)
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            self._charge(development, 0.5)
+
+    def test_order_without_uat_charges_uat_within_task_caps(self) -> None:
+        """Without a reservation UAT needs no activation nor cupo."""
+        self._hierarchy_or_skip()
+        _, root, first, _ = self._prepare_reservation(uat_hours=0.0)
+        self.assertEqual(root.calyx_uat_budget_hours, 0.0)
+        self.assertEqual(root.calyx_uat_state, "preparation")
+        activity = first.parent_id
+        activity.hours_cap = 6.0
+        development = self._new_task(
+            activity.parent_id, "Sin reserva", hours_cap=3.0,
+        )
+        adjustment = self._new_task(development, "Ajuste UAT")
+        self._charge(development, 2.0)
+        self._charge(adjustment, 1.0)
+        self.assertEqual(development.uat_consumed_hours, 2.0)
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            self._charge(adjustment, 0.5)
+        self.assertEqual(first.estimated_uat_support_hours, 2.0)
+        self._charge(first, 2.0)
         with self.assertRaises(UserError), self.env.cr.savepoint():
             self._charge(first, 0.5)
 
@@ -386,7 +452,9 @@ def check_concurrent_allocations(env: Any) -> None:
     )
     parent = root
     if "config_level" in task_model._fields:
-        module = create_task("Concurrent module", parent_id=root.id)
+        module = create_task(
+            "Concurrent module", parent_id=root.id, hours_cap=20.0,
+        )
         parent = create_task(
             "Concurrent activity", parent_id=module.id, hours_cap=20.0,
         )

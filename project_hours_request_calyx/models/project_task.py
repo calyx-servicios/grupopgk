@@ -2,7 +2,7 @@ from typing import Any, Dict, List
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tools.float_utils import float_compare
+from odoo.tools.float_utils import float_compare, float_is_zero
 
 
 class ProjectTask(models.Model):
@@ -98,6 +98,33 @@ class ProjectTask(models.Model):
             return self.hours_cap
         return self.calyx_budget_hours
 
+    def _calyx_uat_without_reserve(self) -> bool:
+        """Return whether the task's contract quoted no UAT reservation."""
+        self.ensure_one()
+        root = self._get_calyx_uat_root()
+        return bool(root) and float_is_zero(
+            root.calyx_uat_budget_hours, precision_digits=2,
+        )
+
+    def _validate_uat_hours(self) -> None:
+        """Without a reservation, UAT time on tasks without cupo is free.
+
+        It is still limited by the task caps of the hierarchy. A cupo set on
+        the task keeps limiting its UAT hours.
+        """
+        free = self.filtered(
+            lambda task: not task.estimated_uat_support_hours
+            and task._calyx_uat_without_reserve()
+        )
+        super(ProjectTask, self - free)._validate_uat_hours()
+        for task in free.sudo():
+            if task.task_type != "development" and (
+                task._get_consumed_hours("uat_support")
+            ):
+                raise UserError(_(
+                    "La bolsa UAT/Soporte requiere una tarea de Desarrollo."
+                ))
+
     def _validate_calyx_uat_reservation(
         self, activating: bool = False,
     ) -> None:
@@ -128,12 +155,17 @@ class ProjectTask(models.Model):
                     or task.project_id != root.project_id
                     or task.company_id != root.company_id
                     or ("config_level" in task._fields
-                        and task.config_level in (1, 2, 3))
+                        and task.config_level in (1, 2))
                 ):
                     raise ValidationError(_(
-                        "Los cupos UAT solo se asignan a tareas Desarrollo "
-                        "cobrables del mismo proyecto y compañía."
+                        "Los cupos UAT solo se asignan a tareas de Desarrollo "
+                        "de nivel 3 o 4 del mismo proyecto y compañía."
                     ))
+            if float_is_zero(reserve, precision_digits=2):
+                # Without a quoted reservation UAT time comes out of the
+                # task caps: cupos are optional limits, not reserved hours.
+                root._validate_calyx_uat_branches(tree, reserved=False)
+                continue
             allocated = sum(allocations.mapped("estimated_uat_support_hours"))
             if float_compare(allocated, reserve, precision_digits=2) > 0:
                 raise ValidationError(_(
@@ -167,12 +199,17 @@ class ProjectTask(models.Model):
                 raise UserError(_("La carga supera el total contractual."))
             root._validate_calyx_uat_branches(tree)
 
-    def _validate_calyx_uat_branches(self, tree: Any) -> None:
-        """Exclude branch reservations from Configuraciones shared excess."""
+    def _validate_calyx_uat_branches(
+        self, tree: Any, reserved: bool = True,
+    ) -> None:
+        """Keep each level-three branch's non-UAT work out of its UAT cupos.
+
+        In Configuraciones every level-three task limits its own subtree, so
+        the UAT cupos assigned to it or below it fit within its cap. With a
+        quoted reservation those cupos are also kept out of normal work.
+        """
         if "config_level" not in self._fields or not self.config_level:
             return
-        capacities = []
-        overages = []
         for branch in tree.filtered(lambda task: task.config_level == 3):
             reserve = sum(branch._get_calyx_uat_tree().mapped(
                 "estimated_uat_support_hours"
@@ -182,18 +219,14 @@ class ProjectTask(models.Model):
                 raise ValidationError(_(
                     "Los cupos UAT de una actividad superan su tope."
                 ))
-            capacities.append(available)
-            overages.append(max(
-                branch._get_calyx_non_uat_consumed() - available, 0.0,
-            ))
-        shared = max(
-            self._get_calyx_uat_total_cap() - self.calyx_uat_budget_hours
-            - sum(capacities), 0.0,
-        )
-        if float_compare(sum(overages), shared, precision_digits=2) > 0:
-            raise UserError(_(
-                "El exceso compartido no puede utilizar la reserva UAT."
-            ))
+            if reserved and float_compare(
+                branch._get_calyx_non_uat_consumed(), available,
+                precision_digits=2,
+            ) > 0:
+                raise UserError(_(
+                    "El consumo no UAT de «%(task)s» invade sus cupos UAT. "
+                    "Su tope disponible es %(available)s hs."
+                ) % {"task": branch.name, "available": available})
 
     def action_activate_calyx_uat(self) -> bool:
         """Atomically validate preparation and enable the strict reserve."""
