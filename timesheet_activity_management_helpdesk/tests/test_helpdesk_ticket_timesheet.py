@@ -7,6 +7,7 @@ class TestHelpdeskTicketTimesheet(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.env.company.require_hour_classification = True
         cls.user = new_test_user(
             cls.env,
             login="helpdesk_activity_user",
@@ -111,3 +112,18 @@ class TestHelpdeskTicketTimesheet(TransactionCase):
                 fields_in_view = subviews[view_type]["fields"]
                 self.assertIn("activity_date", fields_in_view)
                 self.assertIn("hour_type_id", fields_in_view)
+
+    def test_company_without_check_saves_without_classification(self):
+        self.env.company.require_hour_classification = False
+        ticket_form = self._ticket_form()
+        self.assertFalse(ticket_form.show_hour_classification)
+        with ticket_form.timesheet_ids.new() as line:
+            line.date_time = fields.Datetime.now()
+            line.user_id = self.user
+            line.name = "Soporte al cliente"
+            line.unit_amount = 1.5
+        ticket_form.save()
+        timesheet = self.ticket.timesheet_ids
+        self.assertEqual(timesheet.unit_amount, 1.5)
+        self.assertFalse(timesheet.hour_type_id)
+        self.assertFalse(timesheet.activity_date)
