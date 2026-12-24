@@ -13,6 +13,10 @@ class TestTimesheetActivityManagement(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # partner_identification_required, si está instalado, exige CUIT.
+        cls.env = cls.env(context=dict(
+            cls.env.context, partner_identification_required_skip=True))
+        cls.env.company.require_hour_classification = True
         cls.employee = cls.env["hr.employee"].create({
             "name": "Management report worker",
             "company_id": cls.env.company.id,
