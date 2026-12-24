@@ -5,14 +5,17 @@
         <field name="model">timesheet.reclassify.wizard</field>
         <field name="inherit_id" ref="timesheet_reclassify_odoo.view_timesheet_reclassify_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//field[@name='reclassify_ids']" position="before">
+                <field name="show_hour_classification" invisible="1"/>
+            </xpath>
             <xpath expr="//field[@name='unit_amount_reclassify']"
                    position="before">
                 <field name="activity_date"
-                       attrs="{'required': [('unit_amount_reclassify', '&gt;', 0)]}"/>
+                       attrs="{'column_invisible': [('parent.show_hour_classification', '=', False)], 'required': [('parent.show_hour_classification', '=', True), ('unit_amount_reclassify', '&gt;', 0)]}"/>
                 <field name="hour_type_id"
                        domain="[('active', '=', True)]"
                        options="{'no_create': True, 'no_create_edit': True}"
-                       attrs="{'required': [('unit_amount_reclassify', '&gt;', 0)]}"/>
+                       attrs="{'column_invisible': [('parent.show_hour_classification', '=', False)], 'required': [('parent.show_hour_classification', '=', True), ('unit_amount_reclassify', '&gt;', 0)]}"/>
             </xpath>
         </field>
     </record>
@@ -21,10 +24,13 @@
         <field name="model">timesheet.reclassify</field>
         <field name="inherit_id" ref="timesheet_reclassify_odoo.view_reclassify_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//field[@name='line_ids']" position="before">
+                <field name="show_hour_classification" invisible="1"/>
+            </xpath>
             <xpath expr="//field[@name='unit_amount_reclassify']"
                    position="before">
-                <field name="activity_date"/>
-                <field name="hour_type_id"/>
+                <field name="activity_date" attrs="{'column_invisible': [('parent.show_hour_classification', '=', False)]}"/>
+                <field name="hour_type_id" attrs="{'column_invisible': [('parent.show_hour_classification', '=', False)]}"/>
             </xpath>
         </field>
     </record>

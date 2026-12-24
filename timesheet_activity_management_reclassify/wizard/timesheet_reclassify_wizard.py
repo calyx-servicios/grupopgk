@@ -5,6 +5,29 @@ from odoo.exceptions import ValidationError
 class TimesheetReclassifyWizard(models.TransientModel):
     _inherit = "timesheet.reclassify.wizard"
 
+    show_hour_classification = fields.Boolean(
+        string="Mostrar tipo de hora y fecha de actividad",
+        compute="_compute_show_hour_classification",
+        default=lambda self: self._active_sheet().show_hour_classification,
+    )
+
+    def _active_sheet(self):
+        return self.env["timesheet.sige"].browse(
+            self.env.context.get("active_id")
+        ).exists()
+
+    @api.depends("reclassify_ids.analytic_line")
+    @api.depends_context("active_id")
+    def _compute_show_hour_classification(self):
+        active_sheet = self._active_sheet()
+        for wizard in self:
+            sheet = (
+                wizard.reclassify_ids.analytic_line.timesheet_id[:1]
+                or active_sheet
+            )
+            wizard.show_hour_classification = sheet.show_hour_classification
+
+    @api.onchange("reclassify_id")
     def _onchange_reclassify_id(self):
         result = super()._onchange_reclassify_id()
         for line in self.reclassify_ids.filtered("analytic_line"):
@@ -25,7 +48,7 @@ class TimesheetReclassifyWizard(models.TransientModel):
                 "quantity of hours."
             ))
         for line in self.reclassify_ids:
-            if line.unit_amount_reclassify and (
+            if self.show_hour_classification and line.unit_amount_reclassify and (
                 not line.hour_type_id or not line.activity_date
             ):
                 raise ValidationError(_(
@@ -70,7 +93,10 @@ class TimesheetLineReclassifyWizard(models.TransientModel):
     @api.constrains("unit_amount_reclassify", "hour_type_id", "activity_date")
     def _check_classification(self):
         for line in self:
-            if line.unit_amount_reclassify and (
+            if (
+                line.reclassify_id.show_hour_classification
+                and line.unit_amount_reclassify
+            ) and (
                 not line.hour_type_id or not line.activity_date
             ):
                 raise ValidationError(_(
