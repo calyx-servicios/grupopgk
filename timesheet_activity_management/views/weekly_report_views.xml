@@ -62,7 +62,7 @@
                         domain="[('hour_type_id.include_in_management_report', '=', True), ('activity_date', '!=', False)]"/>
                 <filter name="missing_classification"
                         string="Pendientes de completar"
-                        domain="['|', ('hour_type_id', '=', False), ('activity_date', '=', False)]"/>
+                        domain="[('classification_required', '=', True), '|', ('hour_type_id', '=', False), ('activity_date', '=', False)]"/>
                 <group expand="0" string="Agrupar por">
                     <filter name="group_week" string="Semana"
                             context="{'group_by': 'activity_date:week'}"/>
@@ -98,7 +98,7 @@
         <field name="res_model">timesheet.management.report</field>
         <field name="view_mode">tree</field>
         <field name="search_view_id" ref="view_management_report_search"/>
-        <field name="domain">['|', ('hour_type_id', '=', False), ('activity_date', '=', False)]</field>
+        <field name="domain">[('classification_required', '=', True), '|', ('hour_type_id', '=', False), ('activity_date', '=', False)]</field>
     </record>
     <record id="action_all_classified_hours" model="ir.actions.act_window">
         <field name="name">Todas las horas clasificadas</field>

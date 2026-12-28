@@ -170,6 +170,7 @@ class TimesheetManagementWeeklyRun(models.Model):
         )
         pending_count = report.search_count([
             ("company_id", "=", self.company_id.id),
+            ("classification_required", "=", True),
             "|",
             ("hour_type_id", "=", False),
             ("activity_date", "=", False),

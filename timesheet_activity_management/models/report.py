@@ -37,6 +37,10 @@ class TimesheetManagementReport(models.Model):
         string="Funcionales",
         readonly=True,
     )
+    classification_required = fields.Boolean(
+        string="Exige clasificación",
+        readonly=True,
+    )
     timesheet_state = fields.Selection(
         [
             ("open", "Abierto"),
@@ -87,12 +91,18 @@ class TimesheetManagementReport(models.Model):
                     analytic.name,
                     %s AS project_manager_id,
                     project.technical_leader_id,
-                    timesheet.state AS timesheet_state
+                    timesheet.state AS timesheet_state,
+                    COALESCE(
+                        employee_company.require_hour_classification,
+                        FALSE
+                    ) AS classification_required
                 FROM account_analytic_line analytic
                 JOIN project_project project
                     ON project.id = analytic.project_id
                 LEFT JOIN hr_employee employee
                     ON employee.id = analytic.employee_id
+                LEFT JOIN res_company employee_company
+                    ON employee_company.id = employee.company_id
                 LEFT JOIN timesheet_sige timesheet
                     ON timesheet.id = analytic.timesheet_id
                 WHERE analytic.unit_amount != 0
