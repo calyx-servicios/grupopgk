@@ -7,29 +7,36 @@
         <field name="inherit_id"
                ref="helpdesk_mgmt_timesheet.timesheet_helpdesk_ticket_view_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//field[@name='timesheet_ids']" position="before">
+                <field name="show_hour_classification" invisible="1"/>
+            </xpath>
             <xpath expr="//field[@name='timesheet_ids']/tree/field[@name='name']"
                    position="before">
                 <field name="hour_type_in_management_report" invisible="1"/>
-                <field name="activity_date" required="1"/>
-                <field name="hour_type_id" required="1"
+                <field name="hour_classification_required" invisible="1"/>
+                <!-- Obligatorio solo si la columna se ve: un campo oculto y vacío
+                     frena el recálculo del formulario que la haría aparecer. -->
+                <field name="activity_date" attrs="{'column_invisible': [('parent.show_hour_classification', '=', False)], 'required': [('parent.show_hour_classification', '=', True), ('hour_classification_required', '=', True)]}"/>
+                <field name="hour_type_id" attrs="{'column_invisible': [('parent.show_hour_classification', '=', False)], 'required': [('parent.show_hour_classification', '=', True), ('hour_classification_required', '=', True)]}"
                        domain="[('active', '=', True)]"
                        options="{'no_create': True, 'no_create_edit': True}"/>
             </xpath>
             <xpath expr="//field[@name='timesheet_ids']/tree/field[@name='name']"
                    position="attributes">
-                <attribute name="attrs">{'required': [('hour_type_in_management_report', '=', True)]}</attribute>
+                <attribute name="attrs">{'required': [('hour_classification_required', '=', True), ('hour_type_in_management_report', '=', True)]}</attribute>
             </xpath>
             <xpath expr="//field[@name='timesheet_ids']/form//field[@name='name']"
                    position="before">
                 <field name="hour_type_in_management_report" invisible="1"/>
-                <field name="activity_date" required="1"/>
-                <field name="hour_type_id" required="1"
+                <field name="hour_classification_required" invisible="1"/>
+                <field name="activity_date" attrs="{'invisible': [('hour_classification_required', '=', False)], 'required': [('hour_classification_required', '=', True)]}"/>
+                <field name="hour_type_id" attrs="{'invisible': [('hour_classification_required', '=', False)], 'required': [('hour_classification_required', '=', True)]}"
                        domain="[('active', '=', True)]"
                        options="{'no_create': True, 'no_create_edit': True}"/>
             </xpath>
             <xpath expr="//field[@name='timesheet_ids']/form//field[@name='name']"
                    position="attributes">
-                <attribute name="attrs">{'required': [('hour_type_in_management_report', '=', True)]}</attribute>
+                <attribute name="attrs">{'required': [('hour_classification_required', '=', True), ('hour_type_in_management_report', '=', True)]}</attribute>
             </xpath>
         </field>
     </record>
