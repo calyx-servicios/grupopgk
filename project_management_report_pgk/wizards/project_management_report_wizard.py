@@ -1,6 +1,8 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 import base64
 
+from dateutil.relativedelta import relativedelta
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 from odoo.osv import expression
@@ -177,6 +179,7 @@ class ProjectManagementReportWizard(models.TransientModel):
         now = fields.Datetime.context_timestamp(self, fields.Datetime.now())
         return [
             dates,
+            *self._get_period_notes(),
             _("Compañía: %s") % (
                 names(self.company_ids & self.env.user.company_ids)
                 if self.company_ids else _("Todas las permitidas")
@@ -194,6 +197,56 @@ class ProjectManagementReportWizard(models.TransientModel):
                 "user": self.env.user.name,
             },
         ]
+
+    def _get_period_notes(self):
+        """Meses del rango incluidos, excluidos y sin consolidar.
+
+        Costos y Dist. Gtos. son mensuales: aclara por qué pueden salir en 0.
+        """
+        self.ensure_one()
+        date_from, date_to = self._get_date_range()
+        if not date_from:
+            return []
+        months = []
+        month = date_from.replace(day=1)
+        while month <= date_to:
+            months.append(month)
+            month += relativedelta(months=1)
+        excluded = [m for m in months if m < date_from]
+
+        periods = self.env["account.consolidation.period"]._search_in_range(
+            date_from, date_to
+        )
+        groups = self.env["account.consolidation.data"].read_group(
+            [("consolidation_period_id", "in", periods.ids)],
+            ["consolidation_period_id"],
+            ["consolidation_period_id"],
+        )
+        with_data = {group["consolidation_period_id"][0] for group in groups}
+        consolidated = set(
+            periods.filtered(lambda p: p.id in with_data).mapped("date_from")
+        )
+        included = [m for m in months if m in consolidated]
+        missing = [m for m in months if m not in consolidated and m not in excluded]
+
+        def names(values):
+            return ", ".join(m.strftime("%m/%Y") for m in values)
+
+        notes = [
+            _("Períodos incluidos en Costos y Dist. Gtos.: %s")
+            % (names(included) or _("Ninguno"))
+        ]
+        if excluded:
+            notes.append(
+                _("Atención: Costos y Dist. Gtos. no incluyen %s porque el rango "
+                  "no contiene el día 1 del mes.") % names(excluded)
+            )
+        if missing:
+            notes.append(
+                _("Atención: Costos y Dist. Gtos. no incluyen %s porque el período "
+                  "no está consolidado.") % names(missing)
+            )
+        return notes
 
     def _get_currency_note(self):
         return _("Montos en PES, salvo Importe total proyecto y Facturación por "

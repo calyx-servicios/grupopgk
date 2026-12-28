@@ -66,12 +66,12 @@ class AccountConsolidationReport(models.Model):
     )
     export_consolidation_file = fields.Binary(
         string="Download File",
-        compute="_compute_files",
+        compute="_compute_export_consolidation_file",
         readonly=True
     )
     export_consolidation_filename = fields.Char(
         string="File consolidation",
-        compute="_compute_files",
+        compute="_compute_export_consolidation_filename",
         readonly=True
     )
     has_period_data = fields.Boolean(
@@ -109,8 +109,37 @@ class AccountConsolidationReport(models.Model):
             else:
                 record.name = "/"
 
+    def _validate_period_rates(self):
+        """Impide consolidar compañias con asientos en el periodo y sin tasa.
+
+        Con la tasa vacia sus importes se multiplican por 0: las ventas quedan
+        en 0 y no hay base para repartir las distribuciones de gastos.
+        """
+        self.ensure_one()
+        move_data, _comp_to_period = self._build_convert_amount_cache()
+        company_ids = {row["move_company_id"] for row in move_data.values()}
+        without_rate = self.consolidation_period.consolidation_companies.filtered(
+            lambda c: c.company_id.id in company_ids
+            and not c.historical_rate
+            and c.rate <= 0
+        )
+        if without_rate:
+            raise UserError(_(
+                "El período %(period)s tiene compañías con movimientos y sin tasa:"
+                "\n\n%(companies)s\n\n"
+                "Complete la Tasa o marque Usar precio histórico en "
+                "Contabilidad > Configuración > Consolidación > Período de "
+                "consolidación, y vuelva a intentarlo."
+            ) % {
+                "period": self.consolidation_period.period,
+                "companies": "\n".join(
+                    "- %s" % name for name in without_rate.company_id.mapped("name")
+                ),
+            })
+
     def compute_consolidation_data(self):
         for record in self:
+            record._validate_period_rates()
             data = {}
             totals = {}
             if record.consolidation_period.consolidation_companies:
@@ -408,15 +437,20 @@ class AccountConsolidationReport(models.Model):
 
         return data
 
-    @api.depends("export_consolidation_data", "period")
-    def _compute_files(self):
+    @api.depends("period")
+    def _compute_export_consolidation_filename(self):
         for record in self:
-            filename = _("Consolidation-%s.xls") % (record.period)
-            record.export_consolidation_filename = filename
-            if record.export_consolidation_data:
-                record.export_consolidation_file = record.export_consolidation_data
-            else:
-                record.export_consolidation_file = False
+            record.export_consolidation_filename = (
+                _("Consolidation-%s.xls") % (record.period)
+            )
+
+    # Separado del nombre: si se calculan juntos y el nombre se lee primero, el
+    # formulario recibe el archivo completo en vez de su tamaño (bin_size) y el
+    # navegador lo reenvía entero al descargarlo.
+    @api.depends("export_consolidation_data")
+    def _compute_export_consolidation_file(self):
+        for record in self:
+            record.export_consolidation_file = record.export_consolidation_data or False
 
     def get_totals(self, data):
         totals = {}
@@ -639,6 +673,7 @@ class AccountConsolidationReport(models.Model):
         raise ValidationError("\n\n".join([header] + ["\n".join(m) for m in messages]))
 
     def generate_consolidation_report_view(self):
+        self._validate_period_rates()
         _t = _time.time()
         self.validate_orphan_analytic_lines()
         _logger.warning(
