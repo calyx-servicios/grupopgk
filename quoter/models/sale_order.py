@@ -1195,6 +1195,12 @@ class SaleOrder(models.Model):
                 lambda o: o.is_quotation and isinstance(o.id, int)
             ):
                 order._quoter_validate_workflow_write_access(vals)
+        if vals and "quoter_area_ids" in vals and len(self) > 1:
+            if any(order._quoter_hidden_area_ids() for order in self):
+                # Cada pedido conserva sus propias áreas ocultas al usuario.
+                for order in self:
+                    order.write(vals)
+                return True
         if vals:
             vals = self._quoter_protect_area_ids_write_vals(vals)
         if vals and "quoter_area_block_ids" in vals:
@@ -1392,10 +1398,61 @@ class SaleOrder(models.Model):
                 return not bool(cmd[2])
         return False
 
+    @api.model
+    def _quoter_area_visible_to_user(self, area):
+        """El área es visible para el usuario si no tiene grupo o si él pertenece al grupo.
+
+        Es la misma regla con la que ``read`` oculta áreas y pestañas de otros equipos.
+        """
+        group = area.group_id
+        return not group or group in self.env.user.groups_id
+
+    @api.model
+    def _quoter_resolve_m2m_commands(self, ids, commands):
+        """Aplica comandos x2many (6/5/4/3) sobre un conjunto de ids y devuelve el resultado."""
+        result = set(ids)
+        for cmd in commands or []:
+            if not isinstance(cmd, (list, tuple)) or not cmd:
+                continue
+            op = cmd[0]
+            if op == 6:
+                result = set(cmd[2] or [])
+            elif op == 5:
+                result = set()
+            elif op == 4:
+                result.add(cmd[1])
+            elif op == 3:
+                result.discard(cmd[1])
+        return result
+
+    def _quoter_hidden_area_ids(self):
+        """Áreas de la cotización que el usuario actual no ve (y por eso no puede quitar)."""
+        self.ensure_one()
+        if self.env.su or not self.is_quotation or not isinstance(self.id, int):
+            return self.env["quoter.professional.area"]
+        return self.quoter_area_ids.filtered(
+            lambda a: not self._quoter_area_visible_to_user(a)
+        )
+
+    def _quoter_keep_hidden_area_ids_vals(self, vals):
+        """El formulario guarda las áreas con (6, 0, ids visibles): sin esto, un usuario que
+        no ve un área (otro grupo) la quitaba, y con ella su bloque, al agregar la suya."""
+        self.ensure_one()
+        hidden = self._quoter_hidden_area_ids()
+        if not hidden:
+            return vals
+        visible = self.quoter_area_ids - hidden
+        final = self._quoter_resolve_m2m_commands(visible.ids, vals["quoter_area_ids"])
+        vals = dict(vals)
+        vals["quoter_area_ids"] = [(6, 0, sorted(final | set(hidden.ids)))]
+        return vals
+
     def _quoter_protect_area_ids_write_vals(self, vals):
         """Evita que un guardado del formulario borre áreas ya elegidas por error de cliente."""
         if not vals or "quoter_area_ids" not in vals:
             return vals
+        if len(self) == 1:
+            vals = self._quoter_keep_hidden_area_ids_vals(vals)
         if self._quoter_area_ids_cmds_clear_all(vals["quoter_area_ids"]):
             if any(
                 o.is_quotation and o.quoter_area_block_ids.mapped("area_id")
@@ -1486,12 +1543,11 @@ class SaleOrder(models.Model):
                 area_ids = values.get("quoter_area_ids")
                 if not area_ids:
                     continue
-                visible_area_ids = []
-                for aid in area_ids:
-                    area = Area.browse(aid)
-                    group = area.group_id
-                    if not group or group in user_groups:
-                        visible_area_ids.append(aid)
+                visible_area_ids = [
+                    aid
+                    for aid in area_ids
+                    if self._quoter_area_visible_to_user(Area.browse(aid))
+                ]
                 values["quoter_area_ids"] = visible_area_ids
         if fields is None or "order_line" in fields:
             Line = self.env["sale.order.line"]

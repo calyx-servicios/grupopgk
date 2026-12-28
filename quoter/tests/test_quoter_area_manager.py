@@ -28,6 +28,9 @@ class TestQuoterAreaManager(TransactionCase):
         cls.gerente_b = new_test_user(cls.env, login="quoter_area_mgr_b", groups=groups)
         cls.gerente_a.groups_id = [(4, cls.group_a.id)]
         cls.gerente_b.groups_id = [(4, cls.group_b.id), (4, cls.group_a.id)]
+        # Solo ve el área B: no ve la pestaña ni la etiqueta del área A.
+        cls.gerente_c = new_test_user(cls.env, login="quoter_area_mgr_c", groups=groups)
+        cls.gerente_c.groups_id = [(4, cls.group_b.id)]
         cls.aprobador = new_test_user(
             cls.env,
             login="quoter_area_mgr_aprobador",
@@ -139,3 +142,77 @@ class TestQuoterAreaManager(TransactionCase):
                         {"manager_id": self.gerente_b.id}
                     )
                 self.assertEqual(block.manager_id, self.gerente_a)
+
+    def _add_service(self, block):
+        product = self.env["product.product"].create(
+            {
+                "name": "Servicio %s" % block.area_id.name,
+                "detailed_type": "service",
+                "quoter_area_id": block.area_id.id,
+                **(
+                    {"internal_code": "TQAM-%s" % block.area_id.id}
+                    if "internal_code" in self.env["product.product"]._fields
+                    else {}
+                ),
+            }
+        )
+        block.write(
+            {"order_line_ids": [(0, 0, {"product_id": product.id, "order_id": block.order_id.id})]}
+        )
+        return block.order_line_ids
+
+    def test_area_hidden_to_user_is_kept_when_adding_own(self):
+        order = self._create_quotation(self.gerente_a)
+        block_a = self._add_area(order, self.area_a, self.gerente_a)
+        lines_a = self._add_service(block_a)
+        self.assertTrue(lines_a)
+        # El gerente C no ve el área A: su formulario la lee sin ella.
+        read = order.with_user(self.gerente_c).read(["quoter_area_ids", "quoter_area_block_ids"])
+        self.assertEqual(read[0]["quoter_area_ids"], [])
+        self.assertEqual(read[0]["quoter_area_block_ids"], [])
+        # Y guarda como lo hace el formulario: solo las áreas que ve.
+        order.with_user(self.gerente_c).write({"quoter_area_ids": [(6, 0, self.area_b.ids)]})
+        self.assertEqual(order.quoter_area_ids, self.area_a | self.area_b)
+        self.assertTrue(block_a.exists())
+        self.assertEqual(block_a.manager_id, self.gerente_a)
+        self.assertEqual(lines_a.quoter_block_id, block_a)
+        block_b = order.quoter_area_block_ids.filtered(lambda b: b.area_id == self.area_b)
+        self.assertEqual(block_b.manager_id, self.gerente_c)
+        self.assertFalse(
+            order.message_ids.filtered(lambda m: "Áreas quitadas" in (m.body or ""))
+        )
+        # Sigue sin ver el área A: la visibilidad por grupo no cambia.
+        read = order.with_user(self.gerente_c).read(["quoter_area_ids"])
+        self.assertEqual(read[0]["quoter_area_ids"], self.area_b.ids)
+
+    def test_user_removes_only_areas_he_sees(self):
+        order = self._create_quotation(self.gerente_a)
+        block_a = self._add_area(order, self.area_a, self.gerente_a)
+        order.with_user(self.gerente_c).write({"quoter_area_ids": [(6, 0, self.area_b.ids)]})
+        order.with_user(self.gerente_c).write({"quoter_area_ids": [(6, 0, [])]})
+        self.assertEqual(order.quoter_area_ids, self.area_a)
+        self.assertTrue(block_a.exists())
+        self.assertEqual(order.quoter_area_block_ids, block_a)
+        order.with_user(self.gerente_c).write({"quoter_area_ids": [(4, self.area_b.id)]})
+        order.with_user(self.gerente_c).write({"quoter_area_ids": [(3, self.area_a.id)]})
+        self.assertEqual(order.quoter_area_ids, self.area_a | self.area_b)
+        order.with_user(self.gerente_c).write({"quoter_area_ids": [(5, 0, 0)]})
+        self.assertEqual(order.quoter_area_ids, self.area_a)
+
+    def test_user_seeing_both_areas_can_remove_any(self):
+        order = self._create_quotation(self.gerente_a)
+        self._add_area(order, self.area_a, self.gerente_a)
+        self._add_area(order, self.area_b, self.gerente_b)
+        order.with_user(self.gerente_b).write({"quoter_area_ids": [(6, 0, self.area_b.ids)]})
+        self.assertEqual(order.quoter_area_ids, self.area_b)
+        self.assertEqual(order.quoter_area_block_ids.area_id, self.area_b)
+
+    def test_multi_order_write_keeps_hidden_areas_per_order(self):
+        order_1 = self._create_quotation(self.gerente_a)
+        order_2 = self._create_quotation(self.gerente_a)
+        self._add_area(order_1, self.area_a, self.gerente_a)
+        (order_1 | order_2).with_user(self.gerente_c).write(
+            {"quoter_area_ids": [(6, 0, self.area_b.ids)]}
+        )
+        self.assertEqual(order_1.quoter_area_ids, self.area_a | self.area_b)
+        self.assertEqual(order_2.quoter_area_ids, self.area_b)
