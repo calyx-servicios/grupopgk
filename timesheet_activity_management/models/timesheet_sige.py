@@ -8,14 +8,11 @@ class TimesheetSige(models.Model):
         string="Mostrar tipo de hora y fecha de actividad",
         compute="_compute_show_hour_classification",
         compute_sudo=True,
-        default=lambda self: self.env[
-            "account.analytic.line"
-        ]._user_requires_hour_classification(self.env.user),
     )
 
-    @api.depends("employee_id")
+    @api.depends("timesheet_ids.hour_classification_required")
     def _compute_show_hour_classification(self):
         for sheet in self:
-            sheet.show_hour_classification = (
-                sheet.employee_id.company_id.require_hour_classification
+            sheet.show_hour_classification = any(
+                sheet.timesheet_ids.mapped("hour_classification_required")
             )
