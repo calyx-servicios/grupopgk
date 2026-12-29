@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="project_form_hour_classification" model="ir.ui.view">
+        <field name="name">project.project.form.hour.classification</field>
+        <field name="model">project.project</field>
+        <field name="inherit_id" ref="project.edit_project"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group string="Clasificación de horas" name="hour_classification">
+                    <field name="is_odoo_project"/>
+                    <field name="is_rpa_project"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Lista propia: permite marcar varios proyectos sin alterar la estándar. -->
+    <record id="project_tree_hour_classification" model="ir.ui.view">
+        <field name="name">project.project.tree.hour.classification</field>
+        <field name="model">project.project</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <tree multi_edit="1" create="0" delete="0" duplicate="0">
+                <field name="name" readonly="1"/>
+                <field name="partner_id" readonly="1" optional="show"/>
+                <field name="company_id" readonly="1" optional="show" groups="base.group_multi_company"/>
+                <field name="is_odoo_project"/>
+                <field name="is_rpa_project"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="project_search_hour_classification" model="ir.ui.view">
+        <field name="name">project.project.search.hour.classification</field>
+        <field name="model">project.project</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <filter name="odoo" string="Odoo" domain="[('is_odoo_project', '=', True)]"/>
+                <filter name="rpa" string="RPA" domain="[('is_rpa_project', '=', True)]"/>
+                <filter name="unmarked" string="Sin marcar" domain="[('is_odoo_project', '=', False), ('is_rpa_project', '=', False)]"/>
+                <separator/>
+                <filter name="inactive" string="Archivados" domain="[('active', '=', False)]"/>
+                <filter name="group_company" string="Compañía" context="{'group_by': 'company_id'}" groups="base.group_multi_company"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_project_hour_classification" model="ir.actions.act_window">
+        <field name="name">Proyectos Odoo / RPA</field>
+        <field name="res_model">project.project</field>
+        <field name="view_mode">tree</field>
+        <field name="view_id" ref="project_tree_hour_classification"/>
+        <field name="search_view_id" ref="project_search_hour_classification"/>
+    </record>
+
+    <menuitem id="menu_project_hour_classification"
+              name="Proyectos Odoo / RPA"
+              parent="project.menu_project_config"
+              action="action_project_hour_classification"
+              sequence="90"
+              groups="project.group_project_manager"/>
+</odoo>
