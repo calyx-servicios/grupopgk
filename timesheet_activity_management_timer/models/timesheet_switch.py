@@ -19,26 +19,31 @@ class HrTimesheetSwitch(models.TransientModel):
     )
     hour_classification_required = fields.Boolean(
         compute="_compute_hour_classification_required",
-        default=lambda self: self.env[
-            "account.analytic.line"
-        ]._user_requires_hour_classification(self.env.user),
+        default=lambda self: self._default_hour_classification_required(),
     )
 
-    @api.depends("analytic_line_id")
+    @api.model
+    def _default_hour_classification_required(self):
+        lines = self.env["account.analytic.line"]
+        return lines._user_requires_hour_classification(
+            self.env.user, lines._default_classification_project())
+
+    @api.depends("analytic_line_id", "project_id")
     @api.depends_context("uid", "company")
     def _compute_hour_classification_required(self):
-        user_required = self.env[
-            "account.analytic.line"
-        ]._user_requires_hour_classification(self.env.user)
+        lines = self.env["account.analytic.line"]
         for wizard in self:
             # Al reanudar se copia la línea de origen, con su empleado.
-            wizard.hour_classification_required = (
-                wizard.analytic_line_id.hour_classification_required
-                if wizard.analytic_line_id
-                else user_required
-            )
+            employee = wizard.analytic_line_id.sudo().employee_id
+            if employee:
+                required = lines._classification_required_for(
+                    employee.company_id, wizard.project_id)
+            else:
+                required = lines._user_requires_hour_classification(
+                    self.env.user, wizard.project_id)
+            wizard.hour_classification_required = required
 
-    @api.constrains("date_time", "hour_type_id", "activity_date")
+    @api.constrains("date_time", "project_id", "hour_type_id", "activity_date")
     def _check_classification(self):
         for wizard in self:
             if wizard.hour_classification_required and (
