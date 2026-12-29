@@ -5,7 +5,8 @@ del ticket de Mesa de ayuda (`helpdesk_mgmt_timesheet`), en la lista y en el
 formulario de cada línea.
 
 Se muestran y son obligatorios si la compañía del empleado tiene activo el
-check "Exigir tipo de hora y fecha de actividad". Los aprobadores de horas
+check "Exigir tipo de hora y fecha de actividad" y el proyecto del ticket no
+está marcado como "Proyecto RPA". Los aprobadores de horas
 también los ven si alguna línea del ticket es de un empleado de esas compañías.
 
 Sin este addon, el ticket no muestra los campos y los empleados de esas
