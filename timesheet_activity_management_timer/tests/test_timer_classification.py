@@ -82,3 +82,33 @@ class TestTimerClassification(TransactionCase):
         line.with_user(self.user).button_end_work()
         self.assertEqual(line.hour_type_id, self.hour_type)
         self.assertTrue(line.activity_date)
+
+    def test_rpa_project(self):
+        self.env.company.require_hour_classification = True
+        rpa_project = self.project.copy({
+            "name": "Timer RPA", "is_rpa_project": True})
+        form = self._wizard_form()
+        self.assertTrue(form.hour_classification_required)
+        form.project_id = rpa_project
+        self.assertFalse(form.hour_classification_required)
+        line = self._start(form)
+        line.with_user(self.user).button_end_work()
+        self.assertTrue(line.unit_amount)
+        self.assertFalse(line.hour_type_id)
+
+        form = self._wizard_form(line)
+        form.project_id = rpa_project
+        self.assertFalse(form.hour_classification_required)
+        self.assertFalse(self._start(form).hour_type_id)
+
+    def test_resuming_in_an_odoo_project_requires_classification(self):
+        self.env.company.require_hour_classification = True
+        origin = self.env["account.analytic.line"].create({
+            "name": "RPA work",
+            "project_id": self.project.copy({
+                "name": "Timer RPA", "is_rpa_project": True}).id,
+            "employee_id": self.employee.id,
+            "unit_amount": 1.0,
+        })
+        form = self._wizard_form(origin)
+        self.assertTrue(form.hour_classification_required)
