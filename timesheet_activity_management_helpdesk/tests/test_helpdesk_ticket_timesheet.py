@@ -113,6 +113,20 @@ class TestHelpdeskTicketTimesheet(TransactionCase):
                 self.assertIn("activity_date", fields_in_view)
                 self.assertIn("hour_type_id", fields_in_view)
 
+    def test_rpa_project_saves_without_classification(self):
+        self.project.is_rpa_project = True
+        ticket_form = self._ticket_form()
+        self.assertFalse(ticket_form.show_hour_classification)
+        with ticket_form.timesheet_ids.new() as line:
+            line.date_time = fields.Datetime.now()
+            line.user_id = self.user
+            line.name = "Soporte al cliente"
+            line.unit_amount = 1.5
+        self.assertFalse(ticket_form.show_hour_classification)
+        ticket_form.save()
+        self.assertEqual(self.ticket.timesheet_ids.project_id, self.project)
+        self.assertFalse(self.ticket.timesheet_ids.hour_type_id)
+
     def test_company_without_check_saves_without_classification(self):
         self.env.company.require_hour_classification = False
         ticket_form = self._ticket_form()
