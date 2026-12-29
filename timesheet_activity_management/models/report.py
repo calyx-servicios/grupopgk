@@ -95,7 +95,8 @@ class TimesheetManagementReport(models.Model):
                     COALESCE(
                         employee_company.require_hour_classification,
                         FALSE
-                    ) AS classification_required
+                    ) AND project.is_rpa_project IS NOT TRUE
+                        AS classification_required
                 FROM account_analytic_line analytic
                 JOIN project_project project
                     ON project.id = analytic.project_id

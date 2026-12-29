@@ -16,8 +16,8 @@
                 <field name="hour_classification_required" invisible="1"/>
                 <!-- Obligatorio solo si la columna se ve: un campo oculto y vacío
                      frena el recálculo del formulario que la haría aparecer. -->
-                <field name="activity_date" attrs="{'column_invisible': [('parent.show_hour_classification', '=', False)], 'required': [('parent.show_hour_classification', '=', True), ('hour_classification_required', '=', True)]}"/>
-                <field name="hour_type_id" attrs="{'column_invisible': [('parent.show_hour_classification', '=', False)], 'required': [('parent.show_hour_classification', '=', True), ('hour_classification_required', '=', True)]}"
+                <field name="activity_date" attrs="{'column_invisible': [('parent.show_hour_classification', '=', False)], 'invisible': [('hour_classification_required', '=', False)], 'required': [('parent.show_hour_classification', '=', True), ('hour_classification_required', '=', True)]}"/>
+                <field name="hour_type_id" attrs="{'column_invisible': [('parent.show_hour_classification', '=', False)], 'invisible': [('hour_classification_required', '=', False)], 'required': [('parent.show_hour_classification', '=', True), ('hour_classification_required', '=', True)]}"
                        domain="[('active', '=', True)]"
                        options="{'no_create': True, 'no_create_edit': True}"/>
             </xpath>
