@@ -161,3 +161,18 @@ class TestQuoterPlanningValidation(TestQuoterHoursMove):
         self.task_a.with_user(self.gerente).write({"planned_hours": 45.0})
         self.assertEqual(self.parent.quoter_planning_state, "validated")
         self._timesheet(self.analista, self.task_a)
+
+    def test_pm_adds_subtask_from_parent_form(self):
+        # Desde la pestaña Sub-tareas de la Tarea Padre: el formulario recalcula el
+        # equipo sobre el registro en edición, con la subtarea nueva todavía sin guardar.
+        with Form(self.parent.with_user(self.gerente)) as form:
+            with form.child_ids.new() as sub:
+                sub.name = "Revisión final"
+                sub.planned_hours = 5.0
+                sub.user_ids.add(self.otro)
+                if "description" in sub._view["fields"]:
+                    sub.description = "<p>Contexto</p>"
+        new = self.parent.child_ids.filtered(lambda t: t.name == "Revisión final")
+        self.assertEqual(len(new), 1)
+        self.assertIn(self.otro, self.parent._quoter_planning_team())
+        self.assertTrue(self.parent.with_user(self.otro).quoter_planning_can_validate)

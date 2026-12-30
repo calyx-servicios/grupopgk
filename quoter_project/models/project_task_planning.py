@@ -79,12 +79,14 @@ class ProjectTask(models.Model):
         """Colaboradores asignados a las subtareas del servicio (todos los niveles),
         sin las tareas fijas de Gerente y Socio."""
         self.ensure_one()
-        subtasks = (
-            self.env["project.task"]
-            .sudo()
-            .search([("id", "child_of", self.id), ("id", "!=", self.id)])
-        )
-        return subtasks.filtered(lambda t: not t.quoter_fixed_role).mapped("user_ids")
+        # Se recorre child_ids en lugar de buscar por id: el formulario recalcula el
+        # equipo sobre el registro en edición, que todavía no tiene id en la base.
+        users = self.env["res.users"]
+        children = self.sudo().child_ids
+        while children:
+            users |= children.filtered(lambda t: not t.quoter_fixed_role).mapped("user_ids")
+            children = children.child_ids
+        return users
 
     # ------------------------------------------------------------------
     # Protección de los campos del circuito
