@@ -6,20 +6,6 @@ from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 
 
-HOUR_ENTRY_FIELDS = (
-    "project_id",
-    "task_id",
-    "employee_id",
-    "timesheet_id",
-    "unit_amount",
-    "hour_type_id",
-    "activity_date",
-    "name",
-    "move_id",
-    "consolidation_line",
-)
-
-
 class AccountAnalyticLine(models.Model):
     _inherit = "account.analytic.line"
 
@@ -116,8 +102,12 @@ class AccountAnalyticLine(models.Model):
         )
         return not allocation_project or self.project_id != allocation_project
 
-    @api.constrains(*HOUR_ENTRY_FIELDS)
     def _check_hour_entry_classification(self):
+        """Exige la clasificación en las horas nuevas.
+
+        Se llama solo desde create: las horas ya cargadas se pueden editar o
+        mover de proyecto sin completarla.
+        """
         for line in self:
             if (
                 not line.hour_classification_required
@@ -184,7 +174,9 @@ class AccountAnalyticLine(models.Model):
                     "No se puede asignar un tipo de hora archivado a una "
                     "carga nueva."
                 ))
-        return super().create(vals_list)
+        lines = super().create(vals_list)
+        lines._check_hour_entry_classification()
+        return lines
 
     def write(self, vals):
         type_id = vals.get("hour_type_id")
