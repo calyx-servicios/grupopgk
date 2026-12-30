@@ -91,3 +91,65 @@ class TestReclassifyClassification(TransactionCase):
         new_line = self._process(wizard)
         self.assertEqual(new_line.hour_type_id, self.hour_type)
         self.assertEqual(new_line.activity_date, self.sheet.start_of_period)
+
+    def _mixed_wizard(self, origin, target):
+        """Asistente con la clasificación de cada línea por separado."""
+        return self.env["timesheet.reclassify.wizard"].with_context(
+            active_id=self.sheet.id,
+        ).create({
+            "reclassify_ids": [
+                (0, 0, dict(origin, **{
+                    "project_id": self.project.id,
+                    "name": "Work",
+                    "unit_amount": 2.0,
+                    "unit_amount_reclassify": 1.0,
+                    "analytic_line": self.line.id,
+                })),
+                (0, 0, dict(target, **{
+                    "project_id": self.other_project.id,
+                    "name": "Moved work",
+                    "unit_amount_reclassify": 1.0,
+                })),
+            ],
+        })
+
+    def test_moving_hours_to_rpa_project(self):
+        self.env.company.require_hour_classification = True
+        self.other_project.is_rpa_project = True
+        wizard = self._mixed_wizard(self.classification, {})
+        self.assertTrue(wizard.show_hour_classification)
+        new_line = self._process(wizard)
+        self.assertEqual(new_line.project_id, self.other_project)
+        self.assertFalse(new_line.hour_type_id)
+        self.assertEqual(self.line.hour_type_id, self.hour_type)
+
+    def test_old_hours_can_be_reclassified_without_classification(self):
+        self.line.write({"hour_type_id": False, "activity_date": False})
+        self.env.company.require_hour_classification = True
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self._mixed_wizard({}, {})
+        new_line = self._process(
+            self._mixed_wizard({}, self.classification))
+        self.assertEqual(new_line.hour_type_id, self.hour_type)
+        self.assertFalse(self.line.hour_type_id)
+
+    def test_moving_hours_from_rpa_project(self):
+        self.env.company.require_hour_classification = True
+        self.project.is_rpa_project = True
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self._mixed_wizard({}, {})
+        new_line = self._process(
+            self._mixed_wizard({}, self.classification))
+        self.assertEqual(new_line.hour_type_id, self.hour_type)
+        # La línea existente conserva los datos que ya tenía.
+        self.assertEqual(self.line.hour_type_id, self.hour_type)
+
+    def test_request_between_rpa_projects_hides_classification(self):
+        self.env.company.require_hour_classification = True
+        (self.project | self.other_project).write({"is_rpa_project": True})
+        wizard = self._mixed_wizard({}, {})
+        self.assertFalse(wizard.show_hour_classification)
+        wizard.reclassify()
+        request = self.env["timesheet.reclassify"].search([
+            ("ticket_id", "=", self.sheet.id)])
+        self.assertFalse(request.show_hour_classification)
