@@ -129,7 +129,7 @@ La frecuencia y el estado pueden haberse modificado en cada base.
 | Staging | `15.0_staging` | https://grupopgk-staging.calyx-cloud.com.ar/ | `15.0-20221216` |
 | Test | `15.0_test` | https://grupopgk-test.calyx-cloud.com.ar/ | `15.0-20221216` |
 
-- Los workflows de `.github/workflows/` se conectan por SSH, ejecutan `git pull` y reinician el contenedor. No ejecutan `git submodule update` ni actualizan módulos.
+- No hay despliegue automático: un push o un merge no actualiza los ambientes ni reinicia Odoo. Los workflows de `.github/workflows/` no se usan.
 - Staging y test informan una compilación de Odoo anterior a la de producción. Una prueba en esos ambientes puede no reproducir el comportamiento de producción.
 
 Diferencias respecto de `15.0` al 30/12/2026:
