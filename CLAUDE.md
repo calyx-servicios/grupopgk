@@ -12,7 +12,7 @@
 ## Ramas y despliegue
 
 - `15.0` es producción, `15.0_staging` es staging y `15.0_test` es test. Las tareas usan una rama por ambiente: `CU-<n>-TEST`, `CU-<n>-STG` y `CU-<n>-PROD` (también hay ramas `-MAIN` hacia producción).
-- Un push a cualquiera de las tres ramas actualiza el código y reinicia el Odoo de ese ambiente. El workflow no actualiza submódulos ni módulos: indicá en la tarea esos pasos cuando hagan falta.
+- No hay despliegue automático: un push o un merge no actualiza los ambientes ni reinicia Odoo. Los workflows de `.github/workflows/` no se usan. Indicá en la tarea los pasos de despliegue, submódulos y módulos que hagan falta.
 - Las tres ramas tienen addons y submódulos distintos. Compará contra la rama de destino antes de promover un cambio. `docs/arquitectura.md` describe la rama en la que está: no lo copies de una a otra.
 
 ## Entorno local
