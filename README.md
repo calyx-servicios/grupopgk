@@ -1,47 +1,47 @@
 # Grupo PGK Odoo 15.0
 
-Odoo 15.0 Community. See [docs/arquitectura.md](docs/arquitectura.md) for the addons, dependencies and integrations.
+Odoo 15.0 Community. Los addons, las dependencias y las integraciones están en [docs/arquitectura.md](docs/arquitectura.md).
 
-## Clone
+## Clonar el repo
 
 `git clone --recurse-submodules --branch 15.0 https://github.com/calyx-servicios/grupopgk.git`
 
-Several submodules use SSH URLs (`git@github.com:...`), so a GitHub SSH key with access to the Calyx repositories is required.
+Varios submódulos usan URL SSH (`git@github.com:...`), así que hace falta una clave SSH de GitHub con acceso a los repos de Calyx.
 
-For an existing clone: `git submodule update --init --recursive`
+Si ya tenés el repo clonado: `git submodule update --init --recursive`
 
-## Branches and deployment
+## Ramas y despliegue
 
-| Branch | Environment |
+| Rama | Ambiente |
 |---|---|
-| `15.0` | Production: https://grupopgk.calyx-cloud.com.ar/ |
+| `15.0` | Producción: https://grupopgk.calyx-cloud.com.ar/ |
 | `15.0_staging` | Staging: https://grupopgk-staging.calyx-cloud.com.ar/ |
 | `15.0_test` | Test: https://grupopgk-test.calyx-cloud.com.ar/ |
 
-Every push to one of these branches runs `git pull` on the server and restarts its Odoo container (see `.github/workflows/`). The workflows do not run `git submodule update` or upgrade Odoo modules.
+Cada push a una de estas ramas ejecuta `git pull` en el servidor y reinicia el contenedor de Odoo de ese ambiente (ver `.github/workflows/`). Los workflows no ejecutan `git submodule update` ni actualizan módulos de Odoo.
 
-## odoo.conf File
+## Archivo odoo.conf
 
-Reference for the `addons_path`. It is not complete, check it before using it:
+Sirve de referencia para el `addons_path`. Está incompleto, revisalo antes de usarlo:
 
-- `submodules/CybroOdoo/CybroAddons` does not exist. The current submodule is `submodules/calyx-servicios/cybrosys-calyx`.
-- These submodules are missing:
+- `submodules/CybroOdoo/CybroAddons` no existe. El submódulo actual es `submodules/calyx-servicios/cybrosys-calyx`.
+- Faltan estos submódulos:
   - `calyx-servicios`: `cybrosys-calyx`, `l10n-ar`, `odoo-utils`
   - `ingadhoc`: `aeroo_reports`
   - `OCA`: `credit-control`, `crm`, `dms`, `helpdesk`, `server-backend`, `sign`, `social`, `timesheet`
 
-## Python requirements
+## Dependencias de Python
 
-Python packages for the project, including the Odoo dependencies. Useful to create a new Python environment for development purposes.
+`requirements.txt` tiene los paquetes de Python del proyecto, incluidas las dependencias de Odoo. Sirve para crear un entorno de desarrollo.
 
 `pip3 install -r requirements.txt`
 
-`datareader_customer_receipts` also needs `boxsdk`, which is not listed in the file yet.
+`datareader_customer_receipts` también necesita `boxsdk`, que todavía no está en el archivo.
 
-Consider to add there if a module has new dependencies.
+Si un módulo suma dependencias nuevas, agregalas ahí.
 
 ## Pylint
 
-To install the Odoo Pylint plugin:
+Para instalar el plugin de Pylint para Odoo:
 
 `pip3 install --upgrade git+https://github.com/oca/pylint-odoo.git`
