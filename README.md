@@ -1,27 +1,48 @@
 # Grupo PGK Odoo 15.0
 
-## Clone
+Odoo 15.0 Community. Los addons, las dependencias y las integraciones están en [docs/arquitectura.md](docs/arquitectura.md).
 
-`git clone --recurse-submodules --branch 15.0 https://github.com/calyx-servicios/grupopgk.git`
+## Clonar el repo
 
-## odoo.conf File
+`git clone --recurse-submodules --branch 15.0_test https://github.com/calyx-servicios/grupopgk.git`
 
-This file is for reference of how is the `odoo.conf` addons path is configured in production.
+Varios submódulos usan URL SSH (`git@github.com:...`), así que hace falta una clave SSH de GitHub con acceso a los repos de Calyx.
 
-## requirements.txt
+Si ya tenés el repo clonado: `git submodule update --init --recursive`
 
-This file has all the python packages using in production. It has the Odoo dependencies as well.
+## Ramas y despliegue
 
-Useful to create a new python environment for development purposes.
+| Rama | Ambiente |
+|---|---|
+| `15.0` | Producción: https://grupopgk.calyx-cloud.com.ar/ |
+| `15.0_staging` | Staging: https://grupopgk-staging.calyx-cloud.com.ar/ |
+| `15.0_test` | Test: https://grupopgk-test.calyx-cloud.com.ar/ |
 
-Consider to add there if a module has new dependencies.
+No hay despliegue automático: un push o un merge no actualiza los ambientes ni reinicia Odoo. Los workflows de `.github/workflows/` no se usan. Los submódulos y los módulos de Odoo se actualizan aparte.
+
+## Archivo odoo.conf
+
+Sirve de referencia para el `addons_path`. Está incompleto, revisalo antes de usarlo:
+
+- `submodules/CybroOdoo/CybroAddons` no existe. El submódulo actual es `submodules/calyx-servicios/cybrosys-calyx`.
+- `submodules/ingadhoc/multi-company` no existe en esta rama.
+- Faltan estos submódulos:
+  - `calyx-servicios`: `cybrosys-calyx`, `l10n-ar`, `multi-company`, `odoo-utils`
+  - `ingadhoc`: `aeroo_reports`
+  - `OCA`: `credit-control`, `crm`, `dms`, `helpdesk`, `server-backend`, `sign`, `social`, `timesheet`
+
+## Dependencias de Python
+
+`requirements.txt` tiene los paquetes de Python del proyecto, incluidas las dependencias de Odoo. Sirve para crear un entorno de desarrollo.
 
 `pip3 install -r requirements.txt`
 
-## .vscode.settings.json
+`datareader_customer_receipts` también necesita `boxsdk`, que todavía no está en el archivo.
 
-This file has the suggested Python Pylint package configuration. To install the Odoo Pylint plugin:
+Si un módulo suma dependencias nuevas, agregalas ahí.
+
+## Pylint
+
+Para instalar el plugin de Pylint para Odoo:
 
 `pip3 install --upgrade git+https://github.com/oca/pylint-odoo.git`
-
-To disable errors that the developer doesn't want to consider, check the table here:

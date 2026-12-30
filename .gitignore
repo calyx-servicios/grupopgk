@@ -130,3 +130,6 @@ dmypy.json
 
 # MacOS directory
 .DS_Store
+
+# Claude Code: entorno local de cada máquina
+/CLAUDE.local.md
