@@ -1,4 +1,5 @@
 from odoo import fields
+from odoo.exceptions import ValidationError
 from odoo.tests import Form, TransactionCase, new_test_user, tagged
 
 
@@ -141,3 +142,79 @@ class TestHelpdeskTicketTimesheet(TransactionCase):
         self.assertEqual(timesheet.unit_amount, 1.5)
         self.assertFalse(timesheet.hour_type_id)
         self.assertFalse(timesheet.activity_date)
+
+    def _create_old_line(self):
+        """Hora cargada antes de que se exigiera clasificar."""
+        self.env.company.require_hour_classification = False
+        line = self.env["account.analytic.line"].create({
+            "name": "Soporte al cliente",
+            "date_time": fields.Datetime.now(),
+            "ticket_id": self.ticket.id,
+            "project_id": self.ticket.project_id.id,
+            "employee_id": self.user.employee_ids.id,
+            "user_id": self.user.id,
+            "unit_amount": 1.0,
+        })
+        self.env.company.require_hour_classification = True
+        line.invalidate_cache()
+        return line
+
+    def test_project_change_accepts_old_hours(self):
+        odoo_project = self.project.copy({
+            "name": "Helpdesk Odoo", "is_odoo_project": True})
+        rpa_project = self.project.copy({
+            "name": "Helpdesk RPA", "is_rpa_project": True})
+        line = self._create_old_line()
+        for target in (odoo_project, rpa_project, odoo_project):
+            with self.subTest(target=target.name):
+                self.ticket.with_user(self.user).write({
+                    "project_id": target.id})
+                self.assertEqual(line.project_id, target)
+                self.assertFalse(line.hour_type_id)
+                self.assertFalse(line.activity_date)
+
+    def test_project_change_from_the_form(self):
+        target = self.project.copy({"name": "Helpdesk target"})
+        line = self._create_old_line()
+        ticket_form = self._ticket_form()
+        ticket_form.project_id = target
+        ticket_form.save()
+        self.assertEqual(line.project_id, target)
+
+    def test_project_change_by_approver(self):
+        target = self.project.copy({"name": "Helpdesk target"})
+        line = self._create_old_line()
+        approver = new_test_user(
+            self.env, login="helpdesk_activity_approver",
+            groups=(
+                "base.group_user,"
+                "hr_timesheet.group_hr_timesheet_approver,"
+                "helpdesk_mgmt.group_helpdesk_manager"
+            ),
+        )
+        self.ticket.with_user(approver).write({"project_id": target.id})
+        self.assertEqual(line.project_id, target)
+
+    def test_old_hours_can_be_edited_with_the_project(self):
+        target = self.project.copy({"name": "Helpdesk target"})
+        line = self._create_old_line()
+        ticket_form = self._ticket_form()
+        ticket_form.project_id = target
+        with ticket_form.timesheet_ids.edit(0) as line_form:
+            line_form.unit_amount = 2.0
+        ticket_form.save()
+        self.assertEqual(line.unit_amount, 2.0)
+        self.assertEqual(line.project_id, target)
+
+    def test_new_hours_are_checked_when_the_project_changes(self):
+        target = self.project.copy({"name": "Helpdesk target"})
+        self._create_old_line()
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.ticket.with_user(self.user).write({
+                "project_id": target.id,
+                "timesheet_ids": [(0, 0, {
+                    "name": "Nueva", "unit_amount": 1.0,
+                    "project_id": target.id, "user_id": self.user.id,
+                    "date_time": fields.Datetime.now(),
+                })],
+            })

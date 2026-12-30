@@ -35,7 +35,7 @@ Configuración inicial
 Carga y clasificación
 ---------------------
 
-Toda carga real con proyecto y horas debe informar Tipo de hora y Fecha de
+Toda carga **nueva** con proyecto y horas debe informar Tipo de hora y Fecha de
 actividad si se cumplen las dos condiciones:
 
 * la compañía del **empleado** tiene activo el check (no importa la compañía del
@@ -56,8 +56,9 @@ reemplaza a la fecha real de actividad. Para Gestión y Reunión interna, la
 descripción debe explicar la actividad; no se aceptan textos vacíos ni ``/``.
 Soporte y otros tipos excluidos no exigen una justificación específica.
 
-La clasificación se exige en servidor además de las vistas, incluyendo
-importaciones, RPC y ediciones de las dimensiones de la carga. Las líneas
+La clasificación se exige al crear la carga, en servidor además de las vistas,
+incluyendo importaciones y RPC. Las horas ya cargadas se pueden editar, o mover
+de proyecto desde la línea, la tarea o el ticket, sin completarla. Las líneas
 contables, de consolidación y auxiliares de SIGE quedan excluidas. Las tareas,
 etapas, límites de horas y controles UAT existentes permanecen activos.
 
@@ -65,7 +66,7 @@ Las líneas históricas no reciben tipo ni fecha inventados. El dashboard incluy
 una acción ``Pendientes de completar`` para encontrar datos incompletos de los
 empleados de compañías con el check activo, salvo en proyectos RPA. No se
 incluyen en una semana hasta contar con su clasificación y fecha de actividad.
-Al editar una carga histórica de esas compañías se deben completar los campos
+Al editar una carga histórica los campos se pueden completar, pero no son
 obligatorios.
 
 Dashboard y envíos

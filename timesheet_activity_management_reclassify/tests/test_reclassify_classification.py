@@ -116,14 +116,22 @@ class TestReclassifyClassification(TransactionCase):
     def test_moving_hours_to_rpa_project(self):
         self.env.company.require_hour_classification = True
         self.other_project.is_rpa_project = True
-        with self.assertRaises(ValidationError), self.env.cr.savepoint():
-            self._mixed_wizard({}, {})
         wizard = self._mixed_wizard(self.classification, {})
         self.assertTrue(wizard.show_hour_classification)
         new_line = self._process(wizard)
         self.assertEqual(new_line.project_id, self.other_project)
         self.assertFalse(new_line.hour_type_id)
         self.assertEqual(self.line.hour_type_id, self.hour_type)
+
+    def test_old_hours_can_be_reclassified_without_classification(self):
+        self.line.write({"hour_type_id": False, "activity_date": False})
+        self.env.company.require_hour_classification = True
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self._mixed_wizard({}, {})
+        new_line = self._process(
+            self._mixed_wizard({}, self.classification))
+        self.assertEqual(new_line.hour_type_id, self.hour_type)
+        self.assertFalse(self.line.hour_type_id)
 
     def test_moving_hours_from_rpa_project(self):
         self.env.company.require_hour_classification = True
