@@ -12,11 +12,11 @@
                    position="before">
                 <field name="hour_classification_required" invisible="1"/>
                 <field name="activity_date"
-                       attrs="{'column_invisible': [('parent.show_hour_classification', '=', False)], 'invisible': [('hour_classification_required', '=', False)], 'required': [('parent.show_hour_classification', '=', True), ('hour_classification_required', '=', True), ('unit_amount_reclassify', '&gt;', 0)]}"/>
+                       attrs="{'column_invisible': [('parent.show_hour_classification', '=', False)], 'invisible': [('hour_classification_required', '=', False)], 'required': [('parent.show_hour_classification', '=', True), ('hour_classification_required', '=', True), ('analytic_line', '=', False), ('unit_amount_reclassify', '&gt;', 0)]}"/>
                 <field name="hour_type_id"
                        domain="[('active', '=', True)]"
                        options="{'no_create': True, 'no_create_edit': True}"
-                       attrs="{'column_invisible': [('parent.show_hour_classification', '=', False)], 'invisible': [('hour_classification_required', '=', False)], 'required': [('parent.show_hour_classification', '=', True), ('hour_classification_required', '=', True), ('unit_amount_reclassify', '&gt;', 0)]}"/>
+                       attrs="{'column_invisible': [('parent.show_hour_classification', '=', False)], 'invisible': [('hour_classification_required', '=', False)], 'required': [('parent.show_hour_classification', '=', True), ('hour_classification_required', '=', True), ('analytic_line', '=', False), ('unit_amount_reclassify', '&gt;', 0)]}"/>
             </xpath>
         </field>
     </record>
