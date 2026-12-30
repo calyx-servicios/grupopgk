@@ -43,7 +43,7 @@ class TimesheetReclassifyWizard(models.TransientModel):
                 "quantity of hours."
             ))
         for line in self.reclassify_ids:
-            if line.hour_classification_required and line.unit_amount_reclassify and (
+            if line._requires_new_classification() and (
                 not line.hour_type_id or not line.activity_date
             ):
                 raise ValidationError(_(
@@ -102,14 +102,20 @@ class TimesheetLineReclassifyWizard(models.TransientModel):
                     sheet.employee_id.company_id, line.project_id)
             )
 
+    def _requires_new_classification(self):
+        """Solo las líneas que crean horas nuevas, no las ya cargadas."""
+        self.ensure_one()
+        return (
+            self.hour_classification_required
+            and not self.analytic_line
+            and self.unit_amount_reclassify
+        )
+
     @api.constrains(
         "project_id", "unit_amount_reclassify", "hour_type_id", "activity_date")
     def _check_classification(self):
         for line in self:
-            if (
-                line.hour_classification_required
-                and line.unit_amount_reclassify
-            ) and (
+            if line._requires_new_classification() and (
                 not line.hour_type_id or not line.activity_date
             ):
                 raise ValidationError(_(
