@@ -22,7 +22,7 @@ Varios submódulos usan URL SSH (`git@github.com:...`), así que hace falta una 
 | `15.0_staging` | Staging: https://grupopgk-staging.calyx-cloud.com.ar/ |
 | `15.0_test` | Test: https://grupopgk-test.calyx-cloud.com.ar/ |
 
-Cada push a una de estas ramas ejecuta `git pull` en el servidor y reinicia el contenedor de Odoo de ese ambiente (ver `.github/workflows/`). Los workflows no ejecutan `git submodule update` ni actualizan módulos de Odoo.
+No hay despliegue automático: un push o un merge no actualiza los ambientes ni reinicia Odoo. Los workflows de `.github/workflows/` no se usan. Los submódulos y los módulos de Odoo se actualizan aparte.
 
 ## Archivo odoo.conf
 
