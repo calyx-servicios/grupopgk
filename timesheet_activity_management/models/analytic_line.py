@@ -6,20 +6,6 @@ from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 
 
-HOUR_ENTRY_FIELDS = (
-    "project_id",
-    "task_id",
-    "employee_id",
-    "timesheet_id",
-    "unit_amount",
-    "hour_type_id",
-    "activity_date",
-    "name",
-    "move_id",
-    "consolidation_line",
-)
-
-
 class AccountAnalyticLine(models.Model):
     _inherit = "account.analytic.line"
 
@@ -45,37 +31,56 @@ class AccountAnalyticLine(models.Model):
         compute_sudo=True,
         # Un formulario nuevo no calcula el campo hasta que cambia algún dato.
         default=lambda self: self._user_requires_hour_classification(
-            self.env.user
+            self.env.user, self._default_classification_project()
         ),
     )
 
     @api.model
-    def _user_requires_hour_classification(self, user):
+    def _classification_required_for(self, company, project):
+        """Regla única: la compañía lo exige y el proyecto no es RPA."""
+        return bool(
+            project
+            and company.sudo().require_hour_classification
+            and not project.sudo().is_rpa_project
+        )
+
+    @api.model
+    def _user_requires_hour_classification(self, user, project):
         """Según la compañía del empleado del usuario; si no tiene, la activa."""
         company = user.sudo().employee_ids[:1].company_id or self.env.company
-        return company.sudo().require_hour_classification
+        return self._classification_required_for(company, project)
 
-    # Sin depender de los campos del empleado o la compañía: al modificarlos
-    # Odoo buscaría todas sus líneas históricas para invalidar el cálculo.
-    @api.depends("employee_id", "user_id")
+    @api.model
+    def _default_classification_project(self):
+        return self.env["project.project"].browse(
+            self.env.context.get("default_project_id") or []
+        )
+
+    # Sin depender de los campos del empleado, la compañía o el proyecto: al
+    # modificarlos Odoo buscaría todas sus líneas históricas para invalidar el
+    # cálculo.
+    @api.depends("employee_id", "user_id", "project_id")
     @api.depends_context("company")
     def _compute_hour_classification_required(self):
         # Manda la compañía del empleado: company_id sale de la cuenta
         # analítica del proyecto y no identifica a quien carga las horas.
         for line in self:
             if line.employee_id:
-                required = line.employee_id.company_id.require_hour_classification
+                required = self._classification_required_for(
+                    line.employee_id.company_id, line.project_id)
             else:
-                required = self._user_requires_hour_classification(line.user_id)
+                required = self._user_requires_hour_classification(
+                    line.user_id, line.project_id)
             line.hour_classification_required = required
 
-    def _show_hour_classification(self):
+    def _show_hour_classification(self, project):
         """Indica si el usuario actual ve la clasificación en estas líneas.
 
-        Quien solo carga sus horas depende de su propia compañía. Un aprobador
-        también la ve si alguna línea la exige, para poder completarla.
+        Quien solo carga sus horas depende de su propia compañía y del
+        proyecto. Un aprobador también la ve si alguna línea la exige, para
+        poder completarla.
         """
-        if self._user_requires_hour_classification(self.env.user):
+        if self._user_requires_hour_classification(self.env.user, project):
             return True
         return self.env.user.has_group(
             "hr_timesheet.group_hr_timesheet_approver"
@@ -97,8 +102,12 @@ class AccountAnalyticLine(models.Model):
         )
         return not allocation_project or self.project_id != allocation_project
 
-    @api.constrains(*HOUR_ENTRY_FIELDS)
     def _check_hour_entry_classification(self):
+        """Exige la clasificación en las horas nuevas.
+
+        Se llama solo desde create: las horas ya cargadas se pueden editar o
+        mover de proyecto sin completarla.
+        """
         for line in self:
             if (
                 not line.hour_classification_required
@@ -165,7 +174,9 @@ class AccountAnalyticLine(models.Model):
                     "No se puede asignar un tipo de hora archivado a una "
                     "carga nueva."
                 ))
-        return super().create(vals_list)
+        lines = super().create(vals_list)
+        lines._check_hour_entry_classification()
+        return lines
 
     def write(self, vals):
         type_id = vals.get("hour_type_id")
