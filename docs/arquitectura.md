@@ -132,7 +132,7 @@ Diferencias respecto de `15.0` al 31/12/2026:
 | Rama | Addons solo en esa rama | Addons solo en `15.0` | Submódulos |
 |---|---|---|---|
 | `15.0_staging` | `calyx_l10n_ar_import_services`, `project_management_report_calyx`, `project_management_report_pgk`, `quoter_project` | - | 3 adicionales y 30 en otro commit |
-| `15.0_test` | `project_management_report_calyx`, `project_management_report_pgk` | - | `calyx-servicios/multi-company` en lugar de `ingadhoc/multi-company`; 2 en otro commit |
+| `15.0_test` | `calyx_l10n_ar_import_services`, `project_management_report_calyx`, `project_management_report_pgk`, `quoter_project` | - | `calyx-servicios/multi-company` en lugar de `ingadhoc/multi-company`; 2 en otro commit |
 
 ## Tests
 
