@@ -4,15 +4,11 @@ Odoo 15.0 Community. Los addons, las dependencias y las integraciones están en 
 
 ## Clonar el repo
 
-`git clone --branch 15.0_staging https://github.com/calyx-servicios/grupopgk.git`
-
-Después, dentro del repo:
-
-`git submodule update --init $(git config -f .gitmodules --get-regexp '\.path$' | awk '{print $2}')`
-
-No uses `--recurse-submodules` en esta rama: `submodules/calyx-servicios/datareader-box` no tiene URL en `.gitmodules` y el comando se corta con un error.
+`git clone --recurse-submodules --branch 15.0_staging https://github.com/calyx-servicios/grupopgk.git`
 
 Varios submódulos usan URL SSH (`git@github.com:...`), así que hace falta una clave SSH de GitHub con acceso a los repos de Calyx.
+
+Si ya tenés el repo clonado: `git submodule update --init --recursive`
 
 ## Ramas y despliegue
 
@@ -26,24 +22,17 @@ No hay despliegue automático: un push o un merge no actualiza los ambientes ni 
 
 ## Archivo odoo.conf
 
-Sirve de referencia para el `addons_path`. Está incompleto, revisalo antes de usarlo:
+Sirve de referencia para el `addons_path` e incluye todos los submódulos con addons.
 
-- `submodules/CybroOdoo/CybroAddons` no existe. El submódulo actual es `submodules/calyx-servicios/cybrosys-calyx`.
-- Faltan estos submódulos:
-  - `calyx-servicios`: `cybrosys-calyx`, `datareader-box`, `l10n-ar`, `odoo-utils`
-  - `ingadhoc`: `aeroo_reports`
-  - `OCA`: `automation`, `bank-statement-import`, `credit-control`, `crm`, `dms`, `helpdesk`, `server-backend`, `server-tools`, `sign`, `social`, `timesheet`
+`aeroo/aeroo_reports` va antes que `ingadhoc/aeroo_reports`: los dos traen `report_aeroo` y producción usa el primero.
 
 `ingadhoc/aeroolib` también es un submódulo, pero es una librería de Python y no va en el `addons_path`.
 
 ## Dependencias de Python
 
-En esta rama los paquetes de Python están separados en dos archivos:
+`requirements.txt` tiene los paquetes de Python del proyecto, incluidas las dependencias de Odoo. Sirve para crear un entorno de desarrollo.
 
-- `requirement.txt`: dependencias de Odoo y de los submódulos.
-- `requirements.txt`: `boxsdk`, que usa `datareader_customer_receipts`, y `urllib3`, con un rango compatible con la versión fijada en `requirement.txt`.
-
-`pip3 install -r requirement.txt -r requirements.txt`
+`pip3 install -r requirements.txt`
 
 Si un módulo suma dependencias nuevas, agregalas ahí.
 
