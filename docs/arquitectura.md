@@ -4,7 +4,7 @@ Relevado sobre `calyx-servicios/grupopgk@15.0_test`, commit `9e7a5d6`, el 30/12/
 
 ## Resumen
 
-Odoo 15.0 Community con 87 addons en la raíz del repo y 38 submódulos. El repo no incluye Docker ni scripts de inicialización. La puesta en marcha común está en el [README](../README.md).
+Odoo 15.0 Community con 88 addons en la raíz del repo y 38 submódulos. El repo no incluye Docker ni scripts de inicialización. La puesta en marcha común está en el [README](../README.md).
 
 | Capa | Origen | Uso principal |
 |---|---|---|
@@ -33,7 +33,7 @@ flowchart TD
 
 | Área | Addons |
 |---|---|
-| Contabilidad y localización | `account_analytic_currency`, `account_ar_vat_fix`, `account_draft_invoice_report`, `account_invoice_manual_recipients`, `account_invoice_overdue_reminder_fx`, `account_lock_skip_draft`, `account_move_date`, `account_reconciliation_widget_fx`, `account_tax_totals_fix`, `custom_state_account_move`, `invoice_without_detail`, `journal_field_without_domain`, `l10n_ar_afip_ws_ARCA`, `l10n_ar_afipws_decode`, `l10n_ar_reports_purchase_fx`, `mail_template_reminder`, `partner_identification_required` |
+| Contabilidad y localización | `account_analytic_currency`, `account_ar_vat_fix`, `account_draft_invoice_report`, `account_invoice_manual_recipients`, `account_invoice_overdue_reminder_fx`, `account_lock_skip_draft`, `account_move_date`, `account_reconciliation_widget_fx`, `account_tax_totals_fix`, `account_withholding_liquidity_fix`, `custom_state_account_move`, `invoice_without_detail`, `journal_field_without_domain`, `l10n_ar_afip_ws_ARCA`, `l10n_ar_afipws_decode`, `l10n_ar_reports_purchase_fx`, `mail_template_reminder`, `partner_identification_required` |
 | Analítica y consolidación | `analytic_account_modifier`, `analytic_account_payment`, `associated_partner_employee`, `consolidation_report`, `department_analytic_account`, `labor_cost_employee`, `report_analytic_account`, `show_analytic_accounts`, `sol_analytic_account`, `unrequired_companies` |
 | Ventas, cotizador y CRM | `contacts_fields`, `crm_sla_traceability`, `quoter`, `report_custom`, `sale_order_date_issue`, `sale_order_location_fields`, `sale_order_split_invoices` |
 | Suscripciones | `fix_credit_note_subscription`, `fix_invoice_count_subscription`, `fix_subscription_cron`, `sale_order_subscription`, `sale_subscription_custom_fields`, `subscripcion_force_invoice`, `subscription_button`, `subscription_massive_update`, `subscription_package_view_fix`, `subscription_templates` |
@@ -83,7 +83,7 @@ Fuente: `depends` de cada `__manifest__.py`.
 | `calyx-servicios/account-analytic` | `account_analytic_main_multi_company`, `hr_timesheet_multi_company` |
 | `calyx-servicios/account-invoicing` | `payment_withholding` |
 | `calyx-servicios/third-party-paid` | `bi_email_cc` |
-| `ingadhoc/account-payment` | `account_payment_group` |
+| `ingadhoc/account-payment` | `account_payment_group`, `account_withholding` |
 | `ingadhoc/odoo-argentina-ce` | `l10n_ar_afipws`, `l10n_ar_afipws_fe`, `l10n_ar_reports` |
 | `ingadhoc/sale` | `sale_order_type_ux`, `sale_ux` |
 | `OCA/dms` | `dms_auto_classification`, `dms_field_auto_classification`, `hr_dms_field` |
@@ -135,11 +135,11 @@ Diferencias respecto de `15.0` al 31/12/2026:
 | Rama | Addons solo en esa rama | Addons solo en `15.0` | Submódulos |
 |---|---|---|---|
 | `15.0_staging` | `calyx_l10n_ar_import_services`, `project_management_report_calyx`, `project_management_report_pgk`, `quoter_project` | `fix_helpdesk_mgmt_timesheet`, `subscription_package_view_fix` | 3 adicionales y 30 en otro commit |
-| `15.0_test` | `project_management_report_calyx`, `project_management_report_pgk` | `account_withholding_liquidity_fix`, `contacts_rrhh_filter` | `calyx-servicios/multi-company` en lugar de `ingadhoc/multi-company`; 2 en otro commit |
+| `15.0_test` | `project_management_report_calyx`, `project_management_report_pgk` | `contacts_rrhh_filter` | `calyx-servicios/multi-company` en lugar de `ingadhoc/multi-company`; 2 en otro commit |
 
 ## Tests
 
-18 de los 87 addons tienen tests, la mayoría en proyectos, horas y `quoter`. No hay un workflow que los ejecute.
+18 de los 88 addons tienen tests, la mayoría en proyectos, horas y `quoter`. No hay un workflow que los ejecute.
 
 ## Documentación existente
 
