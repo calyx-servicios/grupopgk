@@ -60,4 +60,4 @@ git+https://github.com/OCA/openupgradelib/@master
 
 #oca/timesheet
 freezegun
-
+boxsdk<3.0.0
