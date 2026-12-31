@@ -4,13 +4,13 @@ Relevado sobre `calyx-servicios/grupopgk@15.0_staging`, commit `280b821`, el 30/
 
 ## Resumen
 
-Odoo 15.0 Community con 91 addons en la raíz del repo y 41 submódulos. El repo no incluye Docker ni scripts de inicialización. La puesta en marcha común está en el [README](../README.md).
+Odoo 15.0 Community con 91 addons en la raíz del repo y 38 submódulos. El repo no incluye Docker ni scripts de inicialización. La puesta en marcha común está en el [README](../README.md).
 
 | Capa | Origen | Uso principal |
 |---|---|---|
 | Base | Odoo 15.0 Community | Contabilidad, ventas, compras, proyectos, horas, RRHH y CRM |
-| Localización y pagos | `submodules/ingadhoc` (13) | Argentina, grupos de pago, retenciones, tipos de venta y reportes Aeroo |
-| Comunidad | `submodules/OCA` (21) | Mesa de ayuda, DMS, firma, hojas de horas, reportes financieros |
+| Localización y pagos | `submodules/ingadhoc` (12) | Argentina, grupos de pago, retenciones, tipos de venta y reportes Aeroo |
+| Comunidad | `submodules/OCA` (19) | Mesa de ayuda, DMS, firma, hojas de horas, reportes financieros |
 | Calyx | `submodules/calyx-servicios` (7) | Analítica multicompañía, retenciones, suscripciones y addons de terceros |
 | Propia | Raíz del repo | Personalizaciones de Grupo PGK y Calyx |
 
@@ -137,7 +137,7 @@ Diferencias respecto de `15.0` al 31/12/2026:
 
 | Rama | Addons solo en esa rama | Addons solo en `15.0` | Submódulos |
 |---|---|---|---|
-| `15.0_staging` | `calyx_l10n_ar_import_services`, `project_management_report_calyx`, `project_management_report_pgk`, `quoter_project` | - | 3 adicionales y 30 en otro commit |
+| `15.0_staging` | `calyx_l10n_ar_import_services`, `project_management_report_calyx`, `project_management_report_pgk`, `quoter_project` | - | 30 en otro commit |
 | `15.0_test` | `calyx_l10n_ar_import_services`, `project_management_report_calyx`, `project_management_report_pgk`, `quoter_project` | - | `calyx-servicios/multi-company` en lugar de `ingadhoc/multi-company`; 2 en otro commit |
 
 ## Tests
