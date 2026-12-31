@@ -1,6 +1,6 @@
 # Arquitectura de Grupo PGK
 
-Relevado sobre `calyx-servicios/grupopgk@15.0_test`, commit `9e7a5d6`, el 30/12/2026. Las rutas citadas corresponden a ese commit. Actualizado el 31/12/2026 con el retiro de addons sin uso y la corrección de `odoo.conf`. Cada rama permanente tiene su propia versión de este documento.
+Relevado sobre `calyx-servicios/grupopgk@15.0_test`, commit `9e7a5d6`, el 30/12/2026. Las rutas citadas corresponden a ese commit. Actualizado el 31/12/2026 con el retiro de addons sin uso, la corrección de `odoo.conf` y la igualación de addons entre ramas. Cada rama permanente tiene su propia versión de este documento.
 
 ## Resumen
 
@@ -14,7 +14,7 @@ Odoo 15.0 Community con 91 addons en la raíz del repo y 38 submódulos. El repo
 | Calyx | `submodules/calyx-servicios` (8) | Analítica multicompañía, retenciones, suscripciones y addons de terceros |
 | Propia | Raíz del repo | Personalizaciones de Grupo PGK y Calyx |
 
-`submodules/calyx-servicios/enterprise` contiene `account_accountant`, `account_reports`, `mail_enterprise`, `web_enterprise` y `web_mobile`, con licencia OEEL-1. Ningún addon propio los declara en `depends`. Su instalación por ambiente está sin verificar.
+`submodules/calyx-servicios/enterprise` contiene `account_accountant`, `account_reports`, `mail_enterprise`, `web_enterprise` y `web_mobile`, con licencia OEEL-1. Ningún addon propio los declara en `depends`. No están instalados en producción, según la copia del 28/12/2026. En staging y test está sin verificar.
 
 ```mermaid
 flowchart TD
@@ -155,6 +155,6 @@ Diferencias respecto de `15.0` al 31/12/2026:
 
 ## Por verificar
 
-- Addons instalados en cada ambiente, incluidos los cinco Enterprise.
+- Addons instalados en staging y test, incluidos los cinco Enterprise.
 - Integraciones y tareas programadas activas en cada ambiente.
 - `addons_path` real de cada servidor: el `odoo.conf` del repo es solo una referencia.
