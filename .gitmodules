@@ -114,10 +114,6 @@
 	path = submodules/OCA/timesheet
 	url = https://github.com/OCA/timesheet.git
 	branch = 15.0
-[submodule "submodules/ingadhoc/aeroolib"]
-	path = submodules/ingadhoc/aeroolib
-	url = https://github.com/ingadhoc/aeroolib.git
-	branch = master
 [submodule "submodules/ingadhoc/aeroo_reports"]
 	path = submodules/ingadhoc/aeroo_reports
 	url = https://github.com/ingadhoc/aeroo_reports.git
@@ -125,10 +121,6 @@
 [submodule "submodules/OCA/credit-control"]
 	path = submodules/OCA/credit-control
 	url = https://github.com/OCA/credit-control.git
-	branch = 15.0
-[submodule "submodules/OCA/bank-statement-import"]
-	path = submodules/OCA/bank-statement-import
-	url = git@github.com:OCA/bank-statement-import.git
 	branch = 15.0
 [submodule "submodules/OCA/dms"]
 	path = submodules/OCA/dms
@@ -145,10 +137,6 @@
 [submodule "submodules/OCA/server-backend"]
 	path = submodules/OCA/server-backend
 	url = git@github.com:OCA/server-backend.git
-	branch = 15.0
-[submodule "submodules/OCA/server-tools"]
-	path = submodules/OCA/server-tools
-	url = git@github.com:OCA/server-tools.git
 	branch = 15.0
 [submodule "submodules/OCA/crm"]
 	path = submodules/OCA/crm

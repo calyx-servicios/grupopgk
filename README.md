@@ -24,8 +24,6 @@ No hay despliegue automático: un push o un merge no actualiza los ambientes ni 
 
 Sirve de referencia para el `addons_path` e incluye todos los submódulos con addons.
 
-`ingadhoc/aeroolib` también es un submódulo, pero es una librería de Python y no va en el `addons_path`.
-
 ## Dependencias de Python
 
 `requirements.txt` tiene los paquetes de Python del proyecto, incluidas las dependencias de Odoo. Sirve para crear un entorno de desarrollo.
