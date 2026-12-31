@@ -114,7 +114,7 @@ El código respalda estas conexiones. La configuración activa en cada ambiente 
 | `automation_oca` | Ejecutar actividades / Crear registros | 1 hora / 6 horas |
 | `crm_sla_traceability` | Estado de SLA / Recordatorio de espera del cliente | 20 minutos / 1 hora |
 | `custom_hr_holidays` | Asignaciones prescriptas / Días de vacaciones | 1 día / 1 día |
-| `fix_subscription_cron` | Próxima factura o cierre | 1 día |
+| `fix_subscription_cron` | Próxima factura o cierre / Versión configurable | 1 día / 2 minutos |
 | `timesheet_activity_management` | Reporte semanal de horas de gestión | Revisión diaria |
 
 La frecuencia y el estado pueden haberse modificado en cada base.
