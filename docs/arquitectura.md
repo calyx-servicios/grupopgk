@@ -4,7 +4,7 @@ Relevado sobre `calyx-servicios/grupopgk@15.0_staging`, commit `280b821`, el 30/
 
 ## Resumen
 
-Odoo 15.0 Community con 89 addons en la raíz del repo y 41 submódulos. El repo no incluye Docker ni scripts de inicialización. La puesta en marcha común está en el [README](../README.md).
+Odoo 15.0 Community con 91 addons en la raíz del repo y 41 submódulos. El repo no incluye Docker ni scripts de inicialización. La puesta en marcha común está en el [README](../README.md).
 
 | Capa | Origen | Uso principal |
 |---|---|---|
@@ -36,11 +36,11 @@ flowchart TD
 | Contabilidad y localización | `account_analytic_currency`, `account_ar_vat_fix`, `account_draft_invoice_report`, `account_invoice_manual_recipients`, `account_invoice_overdue_reminder_fx`, `account_lock_skip_draft`, `account_move_date`, `account_reconciliation_widget_fx`, `account_tax_totals_fix`, `account_withholding_liquidity_fix`, `calyx_l10n_ar_import_services`, `custom_state_account_move`, `invoice_without_detail`, `journal_field_without_domain`, `l10n_ar_afip_ws_ARCA`, `l10n_ar_afipws_decode`, `l10n_ar_reports_purchase_fx`, `mail_template_reminder`, `partner_identification_required` |
 | Analítica y consolidación | `analytic_account_modifier`, `analytic_account_payment`, `associated_partner_employee`, `consolidation_report`, `department_analytic_account`, `labor_cost_employee`, `report_analytic_account`, `show_analytic_accounts`, `sol_analytic_account`, `unrequired_companies` |
 | Ventas, cotizador y CRM | `contacts_fields`, `crm_sla_traceability`, `quoter`, `quoter_project`, `report_custom`, `sale_order_date_issue`, `sale_order_location_fields`, `sale_order_split_invoices` |
-| Suscripciones | `fix_credit_note_subscription`, `fix_invoice_count_subscription`, `fix_subscription_cron`, `sale_order_subscription`, `sale_subscription_custom_fields`, `subscripcion_force_invoice`, `subscription_button`, `subscription_massive_update`, `subscription_templates` |
+| Suscripciones | `fix_credit_note_subscription`, `fix_invoice_count_subscription`, `fix_subscription_cron`, `sale_order_subscription`, `sale_subscription_custom_fields`, `subscripcion_force_invoice`, `subscription_button`, `subscription_massive_update`, `subscription_package_view_fix`, `subscription_templates` |
 | Compras | `custom_purchase_order`, `purchase_own_records`, `purchase_refactoring_indicator` |
 | Proyectos | `calyx_sale_project_from_order`, `custom_project`, `merge_projects`, `pgk_project_hours_visibility`, `project_contrated_hours`, `project_for_each_sol`, `project_hours_request`, `project_hours_request_calyx`, `project_income_reclassify`, `project_management_report_calyx`, `project_management_report_pgk`, `project_restricted_task_access`, `project_task_config_hierarchy`, `project_task_description_checklist`, `project_task_real_progress`, `project_task_type_workflow`, `project_task_uat_triage` |
 | Horas | `calendar_view_timesheet`, `hr_employee_timesheet_entry_restrict`, `timesheet_activity_management`, `timesheet_activity_management_helpdesk`, `timesheet_activity_management_reclassify`, `timesheet_activity_management_timer`, `timesheet_odoo`, `timesheet_reclassify_odoo` |
-| Mesa de ayuda | `helpdesk_estimated_delivery` |
+| Mesa de ayuda | `fix_helpdesk_mgmt_timesheet`, `helpdesk_estimated_delivery` |
 | RRHH y documentos | `contacts_rrhh_filter`, `custom_hr_holidays`, `custom_hr_job`, `dms_employee_classification`, `hr_recruitment_pgk`, `sign_oca_custom` |
 | Integraciones | `account_partner_api`, `datalogic_connector`, `datareader_customer_receipts` |
 | Transversales | `automation_oca`, `bi_email_cc_scope_fix`, `custom_access_permissions`, `mail_restrict_send_button`, `res_users_partner_fields` |
@@ -137,12 +137,12 @@ Diferencias respecto de `15.0` al 31/12/2026:
 
 | Rama | Addons solo en esa rama | Addons solo en `15.0` | Submódulos |
 |---|---|---|---|
-| `15.0_staging` | `calyx_l10n_ar_import_services`, `project_management_report_calyx`, `project_management_report_pgk`, `quoter_project` | `fix_helpdesk_mgmt_timesheet`, `subscription_package_view_fix` | 3 adicionales y 30 en otro commit |
-| `15.0_test` | `project_management_report_calyx`, `project_management_report_pgk` | `contacts_rrhh_filter` | `calyx-servicios/multi-company` en lugar de `ingadhoc/multi-company`; 2 en otro commit |
+| `15.0_staging` | `calyx_l10n_ar_import_services`, `project_management_report_calyx`, `project_management_report_pgk`, `quoter_project` | - | 3 adicionales y 30 en otro commit |
+| `15.0_test` | `project_management_report_calyx`, `project_management_report_pgk` | - | `calyx-servicios/multi-company` en lugar de `ingadhoc/multi-company`; 2 en otro commit |
 
 ## Tests
 
-20 de los 89 addons tienen tests, la mayoría en proyectos, horas y `quoter`. No hay un workflow que los ejecute.
+20 de los 91 addons tienen tests, la mayoría en proyectos, horas y `quoter`. No hay un workflow que los ejecute.
 
 ## Documentación existente
 
