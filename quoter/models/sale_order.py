@@ -3,8 +3,11 @@
 import json
 from collections import defaultdict
 
+from lxml import etree
+
 from odoo import _, api, fields, models
 from odoo.exceptions import MissingError, UserError, ValidationError
+from odoo.osv import expression
 from odoo.tools.float_utils import float_is_zero
 from odoo.tools import html_escape
 from odoo.tools.misc import formatLang
@@ -195,6 +198,8 @@ class SaleOrder(models.Model):
         self.ensure_one()
         if self.env.su:
             return
+        # Estado y perfil (definidos en el flujo de la cotización).
+        super()._check_quoter_partner_adjustment_write_access()
         if not self.env.user.has_group("quoter.group_quoter_partner"):
             raise UserError(
                 _("Solo usuarios del grupo Quoter - Socio pueden editar el porcentaje de descuento o recargo por área.")
@@ -315,6 +320,19 @@ class SaleOrder(models.Model):
         inverse_name="order_id",
         string="Bloques cotizador por área",
         copy=True,
+    )
+    quoter_area_manager_ids = fields.Many2many(
+        comodel_name="res.users",
+        string="Gerentes de área",
+        compute="_compute_quoter_area_manager_ids",
+        search="_search_quoter_area_manager_ids",
+        help="Gerentes Responsables de las pestañas de área de la cotización.",
+    )
+    quoter_has_area_without_manager = fields.Boolean(
+        string="Área sin gerente",
+        compute="_compute_quoter_area_manager_ids",
+        search="_search_quoter_has_area_without_manager",
+        help="Alguna pestaña de área activa no tiene Gerente Responsable.",
     )
     # Solo UI (pestaña / JS): datos reales viven en quoter.sale.order.area.
     quoter_primary_tab_area_name = fields.Char(
@@ -1134,6 +1152,9 @@ class SaleOrder(models.Model):
             merged = self._add_missing_default_values(dict(vals or {}))
             vals.clear()
             vals.update(merged)
+            # Toda cotización nace En Elaboración: el estado solo avanza con el flujo.
+            if not self.env.su:
+                vals["quoter_workflow_state"] = "en_preparacion"
             self._quoter_prepare_vals_for_create(vals)
             self._quoter_guard_quotation_name_before_sale_create(vals)
             self._quoter_apply_default_sales_setup(vals)
@@ -1163,6 +1184,8 @@ class SaleOrder(models.Model):
     def write(self, vals):
         self._check_quoter_responsibles_write_access(vals)
         if vals:
+            self._quoter_workflow_check_state_change(vals)
+        if vals:
             # El Aprobador (socio asignado) en estados de aprobación solo puede cambiar
             # Descuento %/Recargo %: descartamos el ruido del cliente (note, internal_notes,
             # ecos de order_line_ids) antes de validar, para no rechazar el guardado.
@@ -1172,6 +1195,12 @@ class SaleOrder(models.Model):
                 lambda o: o.is_quotation and isinstance(o.id, int)
             ):
                 order._quoter_validate_workflow_write_access(vals)
+        if vals and "quoter_area_ids" in vals and len(self) > 1:
+            if any(order._quoter_hidden_area_ids() for order in self):
+                # Cada pedido conserva sus propias áreas ocultas al usuario.
+                for order in self:
+                    order.write(vals)
+                return True
         if vals:
             vals = self._quoter_protect_area_ids_write_vals(vals)
         if vals and "quoter_area_block_ids" in vals:
@@ -1369,10 +1398,61 @@ class SaleOrder(models.Model):
                 return not bool(cmd[2])
         return False
 
+    @api.model
+    def _quoter_area_visible_to_user(self, area):
+        """El área es visible para el usuario si no tiene grupo o si él pertenece al grupo.
+
+        Es la misma regla con la que ``read`` oculta áreas y pestañas de otros equipos.
+        """
+        group = area.group_id
+        return not group or group in self.env.user.groups_id
+
+    @api.model
+    def _quoter_resolve_m2m_commands(self, ids, commands):
+        """Aplica comandos x2many (6/5/4/3) sobre un conjunto de ids y devuelve el resultado."""
+        result = set(ids)
+        for cmd in commands or []:
+            if not isinstance(cmd, (list, tuple)) or not cmd:
+                continue
+            op = cmd[0]
+            if op == 6:
+                result = set(cmd[2] or [])
+            elif op == 5:
+                result = set()
+            elif op == 4:
+                result.add(cmd[1])
+            elif op == 3:
+                result.discard(cmd[1])
+        return result
+
+    def _quoter_hidden_area_ids(self):
+        """Áreas de la cotización que el usuario actual no ve (y por eso no puede quitar)."""
+        self.ensure_one()
+        if self.env.su or not self.is_quotation or not isinstance(self.id, int):
+            return self.env["quoter.professional.area"]
+        return self.quoter_area_ids.filtered(
+            lambda a: not self._quoter_area_visible_to_user(a)
+        )
+
+    def _quoter_keep_hidden_area_ids_vals(self, vals):
+        """El formulario guarda las áreas con (6, 0, ids visibles): sin esto, un usuario que
+        no ve un área (otro grupo) la quitaba, y con ella su bloque, al agregar la suya."""
+        self.ensure_one()
+        hidden = self._quoter_hidden_area_ids()
+        if not hidden:
+            return vals
+        visible = self.quoter_area_ids - hidden
+        final = self._quoter_resolve_m2m_commands(visible.ids, vals["quoter_area_ids"])
+        vals = dict(vals)
+        vals["quoter_area_ids"] = [(6, 0, sorted(final | set(hidden.ids)))]
+        return vals
+
     def _quoter_protect_area_ids_write_vals(self, vals):
         """Evita que un guardado del formulario borre áreas ya elegidas por error de cliente."""
         if not vals or "quoter_area_ids" not in vals:
             return vals
+        if len(self) == 1:
+            vals = self._quoter_keep_hidden_area_ids_vals(vals)
         if self._quoter_area_ids_cmds_clear_all(vals["quoter_area_ids"]):
             if any(
                 o.is_quotation and o.quoter_area_block_ids.mapped("area_id")
@@ -1463,12 +1543,11 @@ class SaleOrder(models.Model):
                 area_ids = values.get("quoter_area_ids")
                 if not area_ids:
                     continue
-                visible_area_ids = []
-                for aid in area_ids:
-                    area = Area.browse(aid)
-                    group = area.group_id
-                    if not group or group in user_groups:
-                        visible_area_ids.append(aid)
+                visible_area_ids = [
+                    aid
+                    for aid in area_ids
+                    if self._quoter_area_visible_to_user(Area.browse(aid))
+                ]
                 values["quoter_area_ids"] = visible_area_ids
         if fields is None or "order_line" in fields:
             Line = self.env["sale.order.line"]
@@ -1616,6 +1695,31 @@ class SaleOrder(models.Model):
         vals["order_line"] = new_cmds
         return vals
 
+    @api.depends("quoter_area_block_ids.manager_id", "quoter_area_block_ids.state")
+    def _compute_quoter_area_manager_ids(self):
+        for order in self:
+            active_blocks = order.quoter_area_block_ids.filtered(
+                lambda b: b.state != "cancel"
+            )
+            order.quoter_area_manager_ids = active_blocks.mapped("manager_id")
+            order.quoter_has_area_without_manager = any(
+                not b.manager_id for b in active_blocks
+            )
+
+    @api.model
+    def _search_quoter_area_manager_ids(self, operator, value):
+        return [("quoter_area_block_ids.manager_id", operator, value)]
+
+    @api.model
+    def _search_quoter_has_area_without_manager(self, operator, value):
+        if operator not in ("=", "!="):
+            raise UserError(_("Operador no soportado para «Área sin gerente»."))
+        blocks = self.env["quoter.sale.order.area"].search(
+            [("manager_id", "=", False), ("state", "!=", "cancel")]
+        )
+        positive = bool(value) == (operator == "=")
+        return [("id", "in" if positive else "not in", blocks.mapped("order_id").ids)]
+
     def _sync_quoter_area_blocks(self):
         Block = self.env["quoter.sale.order.area"]
         for order in self:
@@ -1695,12 +1799,17 @@ class SaleOrder(models.Model):
         """Perfil Cotizador: al confirmar, cierra las áreas que quedaron abiertas.
 
         Se usa el contexto de transición porque el cierre es parte de la confirmación y
-        la cotización puede ya no estar En preparación. Si algún bloque no tiene Gerente
+        la cotización puede ya no estar En Elaboración. Si algún bloque no tiene Gerente
         Responsable, ``action_quoter_publish`` corta la confirmación con el error
         correspondiente.
         """
         self.ensure_one()
-        if not self.is_quotation or not self._quoter_user_is_cotizador_profile():
+        if not self.is_quotation:
+            return
+        if not (
+            self.env.context.get("quoter_client_acceptance")
+            or self._quoter_user_is_cotizador_profile()
+        ):
             return
         open_blocks = self.quoter_area_block_ids.filtered(
             lambda b: b.state in (False, "draft")
@@ -1727,14 +1836,51 @@ class SaleOrder(models.Model):
             vals.pop("date_order", None)
         return vals
 
+    @api.model
+    def fields_view_get(self, view_id=None, view_type="form", toolbar=False, submenu=False):
+        res = super().fields_view_get(
+            view_id=view_id, view_type=view_type, toolbar=toolbar, submenu=submenu
+        )
+        if view_type == "form" and "is_quotation" in res.get("fields", {}):
+            res["arch"] = self._quoter_hide_confirm_buttons(res["arch"])
+        return res
+
+    @api.model
+    def _quoter_hide_confirm_buttons(self, arch):
+        """Oculta todos los botones «Confirmar» en las cotizaciones del cotizador.
+
+        Varios módulos agregan o redefinen esos botones; se combina la condición con la
+        que ya traen en lugar de pisarla, para no cambiar las órdenes de venta comunes.
+        """
+        doc = etree.fromstring(arch)
+        for button in doc.xpath("//button[@name='action_confirm']"):
+            modifiers = json.loads(button.get("modifiers") or "{}")
+            invisible = modifiers.get("invisible", False)
+            if invisible is True:
+                continue
+            condition = [["is_quotation", "=", True]]
+            if isinstance(invisible, list) and invisible:
+                condition = expression.OR([condition, invisible])
+            modifiers["invisible"] = condition
+            button.set("modifiers", json.dumps(modifiers))
+        return etree.tostring(doc, encoding="unicode")
+
     def action_confirm(self):
-        orders = self
-        if self._quoter_user_is_cotizador_profile():
-            # El perfil Cotizador puede confirmar en cualquier estado del flujo, incluidos
-            # los terminales («Enviado cliente», «Aprobado cliente», «Rechazado cliente»),
-            # donde el bloqueo de _quoter_validate_workflow_write_access rechazaría la
-            # escritura de state/date_order que hace la confirmación estándar.
-            orders = self.with_context(quoter_confirm_bypass_workflow_lock=True)
+        # Las cotizaciones del cotizador se confirman solas al marcarlas como Aceptadas
+        # (action_quoter_client_approved); no hay confirmación manual.
+        if not self.env.context.get("quoter_client_acceptance") and self.filtered(
+            "is_quotation"
+        ):
+            raise UserError(
+                _(
+                    "Las cotizaciones del cotizador se confirman al marcarlas como "
+                    "Aceptadas (perfil Contratos)."
+                )
+            )
+        # La confirmación escribe state/date_order (y luego cuenta analítica, proyectos,
+        # etc.) con la cotización en «Aceptada», estado bloqueado: el contexto habilita
+        # esas escrituras solo dentro de este flujo.
+        orders = self.with_context(quoter_confirm_bypass_workflow_lock=True)
         for order in orders:
             if order.is_quotation:
                 order._quoter_close_area_blocks_on_confirm()
@@ -1795,6 +1941,11 @@ class SaleOrder(models.Model):
                 nvals = {
                     "area_id": aid,
                     "branch_id": area._resolve_matrix_branch().id if area else False,
+                    # Quien agrega el área queda como Gerente Responsable.
+                    "manager_id": self.env["quoter.sale.order.area"]
+                    ._quoter_default_manager_for_area(area)
+                    .id
+                    or False,
                 }
                 if isinstance(self.id, int):
                     nvals["order_id"] = self.id

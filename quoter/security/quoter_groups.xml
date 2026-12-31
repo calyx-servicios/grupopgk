@@ -73,21 +73,21 @@
             <field name="name">Quoter - Cotizador</field>
             <field name="category_id" ref="base.module_category_sales_management"/>
             <field name="implied_ids" eval="[(4, ref('group_quoter_access')), (4, ref('sales_team.group_sale_salesman'))]"/>
-            <field name="comment">Puede crear y editar cotizaciones solo en estado En preparación.</field>
+            <field name="comment">Puede crear y editar cotizaciones solo en estado En Elaboración y enviarlas a aprobación.</field>
         </record>
 
         <record id="group_quoter_aprobador" model="res.groups">
             <field name="name">Quoter - Aprobador</field>
             <field name="category_id" ref="base.module_category_sales_management"/>
             <field name="implied_ids" eval="[(4, ref('group_quoter_access')), (4, ref('group_quoter_partner'))]"/>
-            <field name="comment">Puede editar descuentos y recargos en En aprobación y Aprobado interno.</field>
+            <field name="comment">Como Socio asignado, aprueba o devuelve la cotización en En Aprobación y edita descuentos, recargos y gerente de cada área.</field>
         </record>
 
         <record id="group_quoter_contratos" model="res.groups">
             <field name="name">Quoter - Contratos</field>
             <field name="category_id" ref="base.module_category_sales_management"/>
             <field name="implied_ids" eval="[(4, ref('group_quoter_access')), (4, ref('sales_team.group_sale_salesman'))]"/>
-            <field name="comment">Solo puede cambiar el estado de la cotización (transiciones del flujo).</field>
+            <field name="comment">Envía la propuesta al cliente y registra su respuesta (Aceptada o Rechazada). No edita la cotización.</field>
         </record>
     </data>
 </odoo>

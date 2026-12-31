@@ -135,7 +135,7 @@
                         El nivel define las horas que se cotizan: si dos tamaños comparten
                         nivel, cotizan las mismas horas. Los cambios aplican a las cotizaciones
                         nuevas; use «Recalcular cotizaciones en borrador» para las que están
-                        en preparación.
+                        en elaboración.
                     </div>
                     <field name="size_level_ids"
                            nolabel="1"
@@ -221,7 +221,7 @@
                 (Micro, Pequeña, Mediana y Grande). Cárguelas acá o en el formulario del área
                 antes de elegir «Tamaño de empresa» en «Determinación del nivel». El nivel
                 define las horas: si dos tamaños comparten nivel, cotizan las mismas horas.
-                Para aplicar un cambio a las cotizaciones en preparación, seleccione las filas
+                Para aplicar un cambio a las cotizaciones en elaboración, seleccione las filas
                 del área y use «Recalcular cotizaciones en borrador».
             </p>
         </field>

@@ -27,6 +27,7 @@ EXCHANGE_DIFF_ACCOUNT_CALYX_ID = 5487
 EXCHANGE_DIFF_CODE = "4.2.1.01.020"
 EXCHANGE_DIFF_CODE_ALT = "5.8.1.01.016"
 
+# Textos de la descripcion de cada distribucion: prefijo y rotulo del total
 # Tipo de distribucion guardado en las lineas (account.consolidation.data y
 # account.analytic.line) para que otros informes las lean sin parsear textos
 DISTRIBUTION_TYPES = [
@@ -35,7 +36,6 @@ DISTRIBUTION_TYPES = [
     ("gi", "Dist. Gtos. Indirectos"),
 ]
 
-# Textos de la descripcion de cada distribucion: prefijo y rotulo del total
 POOL_TEXTS = {
     "GI": ("Dist. Gtos. Indirectos", "Total fact.:"),
     "GS": ("Dist. Gtos. Sector", "Total fact. S:"),
