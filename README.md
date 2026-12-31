@@ -22,21 +22,13 @@ No hay despliegue automático: un push o un merge no actualiza los ambientes ni 
 
 ## Archivo odoo.conf
 
-Sirve de referencia para el `addons_path`. Está incompleto, revisalo antes de usarlo:
-
-- `submodules/CybroOdoo/CybroAddons` no existe. El submódulo actual es `submodules/calyx-servicios/cybrosys-calyx`.
-- Faltan estos submódulos:
-  - `calyx-servicios`: `cybrosys-calyx`, `l10n-ar`, `odoo-utils`
-  - `ingadhoc`: `aeroo_reports`
-  - `OCA`: `credit-control`, `crm`, `dms`, `helpdesk`, `server-backend`, `sign`, `social`, `timesheet`
+Sirve de referencia para el `addons_path` e incluye todos los submódulos con addons.
 
 ## Dependencias de Python
 
 `requirements.txt` tiene los paquetes de Python del proyecto, incluidas las dependencias de Odoo. Sirve para crear un entorno de desarrollo.
 
 `pip3 install -r requirements.txt`
-
-`datareader_customer_receipts` también necesita `boxsdk`, que todavía no está en el archivo.
 
 Si un módulo suma dependencias nuevas, agregalas ahí.
 
