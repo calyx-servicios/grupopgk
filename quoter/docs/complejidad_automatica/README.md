@@ -290,9 +290,8 @@ Modificados: `__manifest__.py`, `models/__init__.py`, `models/quoter_area.py`,
 
 ### Entorno local (máquina original)
 - Docker: `odoo_15` (Odoo, puerto 8015, debugpy 5615), `db_15` (Postgres 16, puerto 5433) y `pgadmin4_15`.
-- Configuración: `odoo_dockerfiles/15_docker/odoo_dockerfiles/odoo_conf/odoo.conf`. En `addons_path`,
-  `submodules/ingadhoc/aeroo_reports` tiene que ir **antes** que `submodules/aeroo/aeroo_reports`,
-  si no la base no arranca. Si se recrea el contenedor, falta `aeroolib`: instalar el
+- Configuración: `odoo_dockerfiles/15_docker/odoo_dockerfiles/odoo_conf/odoo.conf`. En `addons_path`
+  tiene que estar `submodules/ingadhoc/aeroo_reports`. Si se recrea el contenedor, falta `aeroolib`: instalar el
   `requirements.txt` de `ingadhoc/aeroo_reports`.
 - Base: `pgk-stg` (copia de producción). Usuario de prueba `admin` / `admin`.
 - Las cotizaciones son de la compañía **Calyx Servicios S.A. (id 3)**: en la UI hay que activar
