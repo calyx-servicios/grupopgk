@@ -50,7 +50,7 @@ class AccountMove(models.Model):
             custom_layout="mail.mail_notification_paynow",
             model_description=self.with_context(lang=lang).type_name,
             force_email=True,
-            default_attachment_ids = self.attachment_ids.ids
+            default_message_main_attachment_id = self.message_main_attachment_id.ids
         )
         return {
             'name': _('Send Invoice'),
@@ -134,7 +134,7 @@ class AccountMove(models.Model):
                 XMLDocumento.appendChild(CfeNum)
 
                 CfeImpTot = doc.createElement("CfeImpTot")
-                text_node = doc.createTextNode(str(self.residual))
+                text_node = doc.createTextNode(str(self.amount_total))
                 CfeImpTot.appendChild(text_node)
                 XMLDocumento.appendChild(CfeImpTot)
 
@@ -163,9 +163,9 @@ class AccountMove(models.Model):
                         test = r.text.split("CDATA[")[1].split("]]")[0]
                         self.descargar = test
                 else:
-                        self.descargar= "0"
+                        self.descargar = False
         else:
-                self.descargar= "0"
+                self.descargar = False
 
     @api.model
     def compute_estado(self):
@@ -569,7 +569,7 @@ class AccountMove(models.Model):
         BanTasaIVABas.appendChild(text_node)
         Bandeja.appendChild(BanTasaIVABas)
 #<!-- Cláusula de venta (Incoterms: FOB, CIF, etc) [String(3)] -->
-        if self.l10n_latam_document_type_id.name in ["121","122","123"]:
+        if self.l10n_latam_document_type_id.code in ["121","122","123"]:
                 BanClaVen = doc.createElement("BanClaVen")
                 text_node = doc.createTextNode("N/A")
                 BanClaVen.appendChild(text_node)
@@ -618,7 +618,7 @@ class AccountMove(models.Model):
                 if ind_fact == "1":
                     price_unit = line.price_unit
                     monto_no_grabado += line.price_subtotal
-                    if self.l10n_latam_document_type_id.name not in ["111","112","113"]:
+                    if self.l10n_latam_document_type_id.code not in ["111","112","113"]:
                             ind_fact = "10"
 
             IndFac = doc.createElement("IndFac")
@@ -670,7 +670,7 @@ class AccountMove(models.Model):
            BanTpoCam.appendChild(text_node)
            Bandeja.appendChild(BanTpoCam)
 # <!-- monto sin iva -->
-        if self.l10n_latam_document_type_id.name in ["111","112","113"]:
+        if self.l10n_latam_document_type_id.code in ["111","112","113"]:
                 BanTMonNoGra = doc.createElement("BanTMonNoGra")
                 text_node = doc.createTextNode(str(monto_no_grabado))
                 BanTMonNoGra.appendChild(text_node)
@@ -725,8 +725,8 @@ class AccountMove(models.Model):
 
                 BanInfRefItem = doc.createElement("BanInfRefItem")
                 BanInfRef.appendChild(BanInfRefItem)
-                if self.origin:
-                        invoices = self.env['account.move'].search([('display_name','=',self.origin)])
+                if self.reversed_entry_id.name:
+                        invoices = self.env['account.move'].search([('display_name','=',self.reversed_entry_id.name)])
                         ref_count = 1
                         for invoice in invoices:
                                 InfRefNum = doc.createElement("InfRefNum")

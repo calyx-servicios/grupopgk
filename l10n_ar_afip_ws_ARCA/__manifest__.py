@@ -9,17 +9,14 @@
     "website": "https://odoo.calyx-cloud.com.ar/",
     "license": "AGPL-3",
     "category": "Account",
-    "version": "15.0.2.1.0",
+    "version": "15.0.1.0.0",
     "application": False,
     'depends': [
                 'l10n_ar_afipws',
-                'l10n_ar_afipws_fe',
-                'l10n_ar',
+                'l10n_ar_afipws_fe'
                 ],
     'data': [
         'views/res_config_settings.xml',
-        'views/view_move_form.xml',
-        'views/report_invoice.xml',
-        'data/account_tax_group_data.xml'
+        'views/view_move_form.xml'
     ],
 }

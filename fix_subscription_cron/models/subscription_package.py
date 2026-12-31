@@ -192,4 +192,3 @@ class SubscriptionPackage(models.Model):
                 next_invoice_date = latest_invoice.invoice_date + relativedelta(days=30)
                 # Asigno la nueva fecha al campo next_invoice_date de la suscripción
                 subscription.next_invoice_date = next_invoice_date
-

@@ -18,10 +18,6 @@
 	path = submodules/ingadhoc/account-payment
 	url = https://github.com/ingadhoc/account-payment.git
 	branch = 15.0
-[submodule "submodules/aeroo/aeroo_reports"]
-	path = submodules/aeroo/aeroo_reports
-	url = https://github.com/aeroo/aeroo_reports.git
-	branch = 15.0
 [submodule "submodules/ingadhoc/multi-company"]
 	path = submodules/ingadhoc/multi-company
 	url = https://github.com/ingadhoc/multi-company.git
@@ -162,10 +158,6 @@
 	path = submodules/calyx-servicios/cybrosys-calyx
 	url = git@github.com:calyx-servicios/cybrosys-calyx.git
 	branch = 15.0
-[submodule "automation"]
-	path = submodules/OCA/automation
-	url = git@github.com:OCA/automation.git
-	branch = 16.0
 [submodule "submodules/calyx-servicios/odoo-utils"]
 	path = submodules/calyx-servicios/odoo-utils
 	url = git@github.com:calyx-servicios/odoo-utils.git
