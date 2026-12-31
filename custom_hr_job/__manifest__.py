@@ -8,6 +8,7 @@
         similar to how tags are displayed in contacts.
     """,
     "author": "Calyx Servicios S.A.",
+    "maintainers": ["leandro090685"],
     "website": "https://odoo.calyx-cloud.com.ar/",
     "license": "AGPL-3",
     "category": "Human Resources",
