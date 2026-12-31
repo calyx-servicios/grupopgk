@@ -29,6 +29,7 @@ from . import quoter_sale_order_report
 from . import sale_order
 from . import sale_order_line
 from . import quoter_rejection_wizard
+from . import quoter_rejection_branch_wizard
 from . import quoter_adjustment_note_wizard
 from . import quoter_bulk_add_lines_wizard
 from . import quoter_generic_product_wizard
@@ -36,6 +37,7 @@ from . import sale_order_line_range_hour
 from . import quoter_sale_order_area
 from . import quoter_sale_order_area_complexity
 from . import res_config_settings
+from . import quoter_sale_order_unanswered
 # from . import quoter_service_config
 # from . import quoter_service_product_line
 from . import res_groups

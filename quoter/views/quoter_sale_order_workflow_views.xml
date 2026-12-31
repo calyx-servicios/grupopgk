@@ -4,14 +4,37 @@
         <field name="name">quoter.rejection.wizard.form</field>
         <field name="model">quoter.rejection.wizard</field>
         <field name="arch" type="xml">
-            <form string="Rechazar cotización">
+            <form string="Motivo">
                 <group>
                     <field name="order_id" invisible="1"/>
                     <field name="reject_mode" invisible="1"/>
+                    <field name="rejection_reason" placeholder="Indique el motivo…"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" string="Confirmar" type="object" class="btn-primary"/>
+                    <button string="Cancelar" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_quoter_rejection_branch_wizard_form" model="ir.ui.view">
+        <field name="name">quoter.rejection.branch.wizard.form</field>
+        <field name="model">quoter.rejection.branch.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Rama del rechazo">
+                <group>
+                    <field name="order_id" readonly="1" options="{'no_open': True}"/>
+                    <field name="branch"/>
+                </group>
+                <div class="alert alert-info" role="status">
+                    <field name="branch_help" nolabel="1"/>
+                </div>
+                <group>
                     <field name="rejection_reason" placeholder="Indique el motivo del rechazo…"/>
                 </group>
                 <footer>
-                    <button name="action_confirm" string="Confirmar rechazo" type="object" class="btn-primary"/>
+                    <button name="action_confirm" string="Confirmar" type="object" class="btn-primary"/>
                     <button string="Cancelar" class="btn-secondary" special="cancel"/>
                 </footer>
             </form>
@@ -31,46 +54,74 @@
                 <field name="quoter_user_is_cotizador_profile" invisible="1"/>
                 <field name="quoter_user_is_aprobador_profile" invisible="1"/>
                 <field name="quoter_user_is_contratos_profile" invisible="1"/>
+                <field name="quoter_user_is_assigned_approver" invisible="1"/>
+                <field name="quoter_can_submit_for_approval" invisible="1"/>
+                <field name="quoter_can_approve_or_return" invisible="1"/>
+                <field name="quoter_can_send_to_client" invisible="1"/>
+                <field name="quoter_can_register_client_answer" invisible="1"/>
+                <field name="quoter_can_branch_rejection" invisible="1"/>
                 <field name="quoter_rejection_reason" invisible="1"/>
             </xpath>
 
             <xpath expr="//header" position="inside">
+                <!-- Cada botón lo ve solo quien puede ejecutarlo en el estado actual
+                     (flags quoter_can_* calculados por usuario, estado y Socio asignado). -->
                 <button name="action_quoter_submit_for_approval"
                         string="Enviar a aprobación"
                         type="object"
                         class="btn-primary"
                         groups="quoter.group_quoter_cotizador"
-                        attrs="{'invisible': ['|', ('is_quotation', '=', False), ('quoter_workflow_state', '!=', 'en_preparacion')]}"/>
+                        attrs="{'invisible': [('quoter_can_submit_for_approval', '=', False)]}"/>
                 <button name="action_quoter_internal_approve"
-                        string="Aprobar internamente"
+                        string="Aprobar"
                         type="object"
                         class="btn-primary"
                         groups="quoter.group_quoter_aprobador"
-                        attrs="{'invisible': ['|', ('is_quotation', '=', False), ('quoter_workflow_state', '!=', 'en_aprobacion')]}"/>
+                        attrs="{'invisible': [('quoter_can_approve_or_return', '=', False)]}"/>
+                <button name="action_quoter_open_reject_wizard"
+                        string="Devolver a elaboración"
+                        type="object"
+                        class="btn-secondary"
+                        groups="quoter.group_quoter_aprobador"
+                        attrs="{'invisible': [('quoter_can_approve_or_return', '=', False)]}"/>
                 <button name="action_quoter_send_to_client"
                         string="Enviar al cliente"
                         type="object"
                         class="btn-primary"
                         groups="quoter.group_quoter_contratos"
-                        attrs="{'invisible': ['|', ('is_quotation', '=', False), ('quoter_workflow_state', '!=', 'aprobado_interno')]}"/>
+                        attrs="{'invisible': [('quoter_can_send_to_client', '=', False)]}"/>
                 <button name="action_quoter_client_approved"
-                        string="Cliente aprobó"
+                        string="Marcar Aceptada"
                         type="object"
                         class="btn-primary"
                         groups="quoter.group_quoter_contratos"
-                        attrs="{'invisible': ['|', ('is_quotation', '=', False), ('quoter_workflow_state', '!=', 'enviado_cliente')]}"/>
+                        confirm="¿Confirma que el cliente aceptó la propuesta?"
+                        attrs="{'invisible': [('quoter_can_register_client_answer', '=', False)]}"/>
                 <button name="action_quoter_open_reject_wizard"
-                        string="Rechazar"
+                        string="Marcar Rechazada"
                         type="object"
                         class="btn-secondary"
-                        groups="quoter.group_quoter_aprobador,quoter.group_quoter_contratos"
-                        attrs="{'invisible': ['|', ('is_quotation', '=', False), ('quoter_workflow_state', 'not in', ('en_aprobacion', 'aprobado_interno', 'enviado_cliente'))]}"/>
-                <button name="action_quoter_resume_preparation"
-                        string="Retomar preparación"
+                        groups="quoter.group_quoter_contratos"
+                        attrs="{'invisible': [('quoter_can_register_client_answer', '=', False)]}"/>
+                <!-- Ramas del rechazo: solo Contratos o el Socio asignado. -->
+                <button name="action_quoter_open_rejection_branch_wizard"
+                        string="Volver a En Elaboración"
                         type="object"
                         class="btn-primary"
-                        groups="quoter.group_quoter_cotizador"
-                        attrs="{'invisible': ['|', ('is_quotation', '=', False), ('quoter_workflow_state', '!=', 'rechazado_cliente')]}"/>
+                        context="{'quoter_rejection_branch': 'preparation'}"
+                        attrs="{'invisible': [('quoter_can_branch_rejection', '=', False)]}"/>
+                <button name="action_quoter_open_rejection_branch_wizard"
+                        string="Volver a En Aprobación"
+                        type="object"
+                        class="btn-primary"
+                        context="{'quoter_rejection_branch': 'approval'}"
+                        attrs="{'invisible': [('quoter_can_branch_rejection', '=', False)]}"/>
+                <button name="action_quoter_open_rejection_branch_wizard"
+                        string="Archivar"
+                        type="object"
+                        class="btn-secondary"
+                        context="{'quoter_rejection_branch': 'archive'}"
+                        attrs="{'invisible': [('quoter_can_branch_rejection', '=', False)]}"/>
                 <!-- Grupo Director comentado (a pedido) en el atributo `groups` de este botón;
                      al reactivarlo volver a agregar `,quoter.group_quoter_director` junto con
                      su definición en security/quoter_groups.xml.
@@ -134,6 +185,12 @@
             </xpath>
 
             <xpath expr="//page[@name='quoter_strategy']" position="inside">
+                <group string="Envío al cliente" attrs="{'invisible': [('quoter_sent_to_client_date', '=', False)]}">
+                    <field name="quoter_sent_to_client_date"/>
+                    <field name="quoter_sent_to_client_user_id"/>
+                    <field name="quoter_days_in_sent_state"
+                           attrs="{'invisible': [('quoter_workflow_state', '!=', 'enviado_cliente')]}"/>
+                </group>
                 <group string="Rechazo" attrs="{'invisible': [('quoter_rejection_reason', '=', False)]}">
                     <field name="quoter_rejection_reason"
                            readonly="1"

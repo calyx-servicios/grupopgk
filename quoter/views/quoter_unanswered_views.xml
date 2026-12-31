@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Propuestas enviadas al cliente, de la más antigua a la más nueva en ese estado. -->
+    <record id="view_quoter_sent_proposals_tree" model="ir.ui.view">
+        <field name="name">sale.order.tree.quoter.sent.proposals</field>
+        <field name="model">sale.order</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <tree string="Propuestas enviadas al cliente"
+                  create="0"
+                  default_order="quoter_sent_to_client_date asc"
+                  decoration-danger="quoter_unanswered_overdue">
+                <field name="name" string="Número"/>
+                <field name="partner_id"/>
+                <field name="quoter_area_ids" widget="many2many_tags" optional="show"/>
+                <field name="quoter_partner_id" optional="show"/>
+                <field name="quoter_sent_to_client_user_id" optional="show"/>
+                <field name="quoter_sent_to_client_date"/>
+                <field name="quoter_days_in_sent_state"/>
+                <field name="quoter_unanswered_overdue" invisible="1"/>
+                <field name="activity_ids" widget="list_activity" optional="show"/>
+                <field name="amount_total" sum="Total" widget="monetary" optional="show"/>
+                <field name="currency_id" invisible="1"/>
+                <field name="state" invisible="1"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_sales_order_filter_quoter_unanswered" model="ir.ui.view">
+        <field name="name">sale.order.search.quoter.unanswered</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="quoter.view_sales_order_filter_quoter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='quoter_archived']" position="after">
+                <filter name="quoter_unanswered_overdue"
+                        string="Sin respuesta (plazo vencido)"
+                        domain="[('quoter_unanswered_overdue', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_quoter_sent_proposals" model="ir.actions.act_window">
+        <field name="name">Enviadas al cliente</field>
+        <field name="res_model">sale.order</field>
+        <field name="view_mode">tree,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'tree', 'view_id': ref('view_quoter_sent_proposals_tree')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_order_form_quoter_inherit')}),
+        ]"/>
+        <field name="search_view_id" ref="view_sales_order_filter_quoter"/>
+        <field name="domain">[('is_quotation', '=', True), ('quoter_workflow_state', '=', 'enviado_cliente')]</field>
+        <field name="context">{
+            'default_is_quotation': True,
+            'quoter_use_cot_sequence': True,
+            'quoter_menu_context': True,
+        }</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No hay propuestas esperando respuesta del cliente
+            </p>
+            <p>
+                Acá aparecen las propuestas en Enviada al Cliente, ordenadas por los días
+                que llevan sin respuesta. En rojo las que superaron el plazo configurado.
+            </p>
+        </field>
+    </record>
+
+    <menuitem id="menu_quoter_sent_proposals"
+              name="Enviadas al cliente"
+              parent="menu_quoter_root"
+              action="action_quoter_sent_proposals"
+              sequence="2"/>
+</odoo>

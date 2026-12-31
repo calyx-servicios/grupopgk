@@ -1,21 +1,20 @@
 # Arquitectura de Grupo PGK
 
-Relevado sobre `calyx-servicios/grupopgk@15.0_test`, commit `9e7a5d6`, el 30/12/2026. Las rutas citadas corresponden a ese commit. Cada rama permanente tiene su propia versión de este documento.
+Relevado sobre `calyx-servicios/grupopgk@15.0_test`, commit `9e7a5d6`, el 30/12/2026. Las rutas citadas corresponden a ese commit. Actualizado el 31/12/2026 con el retiro de addons sin uso, la corrección de `odoo.conf` y la igualación de addons entre ramas. Cada rama permanente tiene su propia versión de este documento.
 
 ## Resumen
 
-Odoo 15.0 Community con 89 addons en la raíz del repo y 39 submódulos. El repo no incluye Docker ni scripts de inicialización. La puesta en marcha común está en el [README](../README.md).
+Odoo 15.0 Community con 91 addons en la raíz del repo y 38 submódulos. El repo no incluye Docker ni scripts de inicialización. La puesta en marcha común está en el [README](../README.md).
 
 | Capa | Origen | Uso principal |
 |---|---|---|
 | Base | Odoo 15.0 Community | Contabilidad, ventas, compras, proyectos, horas, RRHH y CRM |
-| Localización y pagos | `submodules/ingadhoc` (11) | Argentina, grupos de pago, retenciones y tipos de venta |
+| Localización y pagos | `submodules/ingadhoc` (11) | Argentina, grupos de pago, retenciones, tipos de venta y reportes Aeroo |
 | Comunidad | `submodules/OCA` (19) | Mesa de ayuda, DMS, firma, hojas de horas, reportes financieros |
 | Calyx | `submodules/calyx-servicios` (8) | Analítica multicompañía, retenciones, suscripciones y addons de terceros |
-| Reportes | `submodules/aeroo` (1) | Aeroo Reports |
 | Propia | Raíz del repo | Personalizaciones de Grupo PGK y Calyx |
 
-`submodules/calyx-servicios/enterprise` contiene `account_accountant`, `account_reports`, `mail_enterprise`, `web_enterprise` y `web_mobile`, con licencia OEEL-1. Ningún addon propio los declara en `depends`. Su instalación por ambiente está sin verificar.
+`submodules/calyx-servicios/enterprise` contiene `account_accountant`, `account_reports`, `mail_enterprise`, `web_enterprise` y `web_mobile`, con licencia OEEL-1. Ningún addon propio los declara en `depends`. No están instalados en producción, según la copia del 28/12/2026. En staging y test está sin verificar.
 
 ```mermaid
 flowchart TD
@@ -34,20 +33,19 @@ flowchart TD
 
 | Área | Addons |
 |---|---|
-| Contabilidad y localización | `account_analytic_currency`, `account_ar_vat_fix`, `account_draft_invoice_report`, `account_invoice_manual_recipients`, `account_invoice_overdue_reminder_fx`, `account_lock_skip_draft`, `account_move_date`, `account_reconciliation_widget_fx`, `account_tax_totals_fix`, `custom_state_account_move`, `invoice_without_detail`, `journal_field_without_domain`, `l10n_ar_afip_ws_ARCA`, `l10n_ar_afipws_decode`, `l10n_ar_reports_purchase_fx`, `mail_template_reminder`, `partner_identification_required`, `personal_pay_account`, `personal_reports` |
+| Contabilidad y localización | `account_analytic_currency`, `account_ar_vat_fix`, `account_draft_invoice_report`, `account_invoice_manual_recipients`, `account_invoice_overdue_reminder_fx`, `account_lock_skip_draft`, `account_move_date`, `account_reconciliation_widget_fx`, `account_tax_totals_fix`, `account_withholding_liquidity_fix`, `calyx_l10n_ar_import_services`, `custom_state_account_move`, `invoice_without_detail`, `journal_field_without_domain`, `l10n_ar_afip_ws_ARCA`, `l10n_ar_afipws_decode`, `l10n_ar_reports_purchase_fx`, `mail_template_reminder`, `partner_identification_required` |
 | Analítica y consolidación | `analytic_account_modifier`, `analytic_account_payment`, `associated_partner_employee`, `consolidation_report`, `department_analytic_account`, `labor_cost_employee`, `report_analytic_account`, `show_analytic_accounts`, `sol_analytic_account`, `unrequired_companies` |
-| Ventas, cotizador y CRM | `contacts_fields`, `crm_sla_traceability`, `quoter`, `report_custom`, `sale_order_date_issue`, `sale_order_location_fields`, `sale_order_split_invoices` |
+| Ventas, cotizador y CRM | `contacts_fields`, `crm_sla_traceability`, `quoter`, `quoter_project`, `report_custom`, `sale_order_date_issue`, `sale_order_location_fields`, `sale_order_split_invoices` |
 | Suscripciones | `fix_credit_note_subscription`, `fix_invoice_count_subscription`, `fix_subscription_cron`, `sale_order_subscription`, `sale_subscription_custom_fields`, `subscripcion_force_invoice`, `subscription_button`, `subscription_massive_update`, `subscription_package_view_fix`, `subscription_templates` |
 | Compras | `custom_purchase_order`, `purchase_own_records`, `purchase_refactoring_indicator` |
 | Proyectos | `calyx_sale_project_from_order`, `custom_project`, `merge_projects`, `pgk_project_hours_visibility`, `project_contrated_hours`, `project_for_each_sol`, `project_hours_request`, `project_hours_request_calyx`, `project_income_reclassify`, `project_management_report_calyx`, `project_management_report_pgk`, `project_restricted_task_access`, `project_task_config_hierarchy`, `project_task_description_checklist`, `project_task_real_progress`, `project_task_type_workflow`, `project_task_uat_triage` |
 | Horas | `calendar_view_timesheet`, `hr_employee_timesheet_entry_restrict`, `timesheet_activity_management`, `timesheet_activity_management_helpdesk`, `timesheet_activity_management_reclassify`, `timesheet_activity_management_timer`, `timesheet_odoo`, `timesheet_reclassify_odoo` |
 | Mesa de ayuda | `fix_helpdesk_mgmt_timesheet`, `helpdesk_estimated_delivery` |
-| RRHH y documentos | `custom_hr_holidays`, `custom_hr_job`, `dms_employee_classification`, `hr_recruitment_pgk`, `sign_oca_custom` |
+| RRHH y documentos | `contacts_rrhh_filter`, `custom_hr_holidays`, `custom_hr_job`, `dms_employee_classification`, `hr_recruitment_pgk`, `sign_oca_custom` |
 | Integraciones | `account_partner_api`, `datalogic_connector`, `datareader_customer_receipts` |
 | Transversales | `automation_oca`, `bi_email_cc_scope_fix`, `custom_access_permissions`, `mail_restrict_send_button`, `res_users_partner_fields` |
 
 - `automation_oca` y `mail_restrict_send_button` son addons de la comunidad copiados en la raíz, no submódulos.
-- `personal_pay_account` y `personal_reports` también existen en `submodules/calyx-servicios/account-invoicing`. Se carga la copia que aparece primero en `addons_path`.
 
 ## Cadena de proyectos, horas y consolidación
 
@@ -73,6 +71,8 @@ flowchart LR
     PMR[project_management_report_calyx] --> PMP[project_management_report_pgk]
     PMP --> PCH
     PMP --> CR
+    QP[quoter_project] --> PHR
+    QP --> Q[quoter]
 ```
 
 Fuente: `depends` de cada `__manifest__.py`.
@@ -85,7 +85,7 @@ Fuente: `depends` de cada `__manifest__.py`.
 | `calyx-servicios/account-analytic` | `account_analytic_main_multi_company`, `hr_timesheet_multi_company` |
 | `calyx-servicios/account-invoicing` | `payment_withholding` |
 | `calyx-servicios/third-party-paid` | `bi_email_cc` |
-| `ingadhoc/account-payment` | `account_payment_group` |
+| `ingadhoc/account-payment` | `account_payment_group`, `account_withholding` |
 | `ingadhoc/odoo-argentina-ce` | `l10n_ar_afipws`, `l10n_ar_afipws_fe`, `l10n_ar_reports` |
 | `ingadhoc/sale` | `sale_order_type_ux`, `sale_ux` |
 | `OCA/dms` | `dms_auto_classification`, `dms_field_auto_classification`, `hr_dms_field` |
@@ -116,7 +116,8 @@ El código respalda estas conexiones. La configuración activa en cada ambiente 
 | `automation_oca` | Ejecutar actividades / Crear registros | 1 hora / 6 horas |
 | `crm_sla_traceability` | Estado de SLA / Recordatorio de espera del cliente | 20 minutos / 1 hora |
 | `custom_hr_holidays` | Asignaciones prescriptas / Días de vacaciones | 1 día / 1 día |
-| `fix_subscription_cron` | Próxima factura o cierre | 1 día |
+| `fix_subscription_cron` | Próxima factura o cierre / Versión configurable | 1 día / 2 minutos |
+| `quoter` | Alerta de propuestas sin respuesta | 1 día |
 | `timesheet_activity_management` | Reporte semanal de horas de gestión | Revisión diaria |
 
 La frecuencia y el estado pueden haberse modificado en cada base.
@@ -132,19 +133,20 @@ La frecuencia y el estado pueden haberse modificado en cada base.
 - No hay despliegue automático: un push o un merge no actualiza los ambientes ni reinicia Odoo. Los workflows de `.github/workflows/` no se usan.
 - Staging y test informan una compilación de Odoo anterior a la de producción. Una prueba en esos ambientes puede no reproducir el comportamiento de producción.
 
-Diferencias respecto de `15.0` al 30/12/2026:
+Diferencias respecto de `15.0` al 31/12/2026:
 
 | Rama | Addons solo en esa rama | Addons solo en `15.0` | Submódulos |
 |---|---|---|---|
-| `15.0_staging` | `calyx_l10n_ar_import_services`, `helpdesk_motive_web`, `helpdesk_sige`, `project_management_report_calyx`, `project_management_report_pgk`, `purchase_payment_extension`, `quoter_project` | `fix_helpdesk_mgmt_timesheet`, `personal_pay_account`, `personal_reports`, `subscription_package_view_fix` | 5 adicionales y 30 en otro commit |
-| `15.0_test` | `project_management_report_calyx`, `project_management_report_pgk` | `account_withholding_liquidity_fix`, `contacts_rrhh_filter` | `calyx-servicios/multi-company` en lugar de `ingadhoc/multi-company`; 2 en otro commit |
+| `15.0_staging` | `calyx_l10n_ar_import_services`, `project_management_report_calyx`, `project_management_report_pgk`, `quoter_project` | - | 3 adicionales y 30 en otro commit |
+| `15.0_test` | `calyx_l10n_ar_import_services`, `project_management_report_calyx`, `project_management_report_pgk`, `quoter_project` | - | `calyx-servicios/multi-company` en lugar de `ingadhoc/multi-company`; 2 en otro commit |
 
 ## Tests
 
-18 de los 89 addons tienen tests, la mayoría en proyectos, horas y `quoter`. No hay un workflow que los ejecute.
+20 de los 91 addons tienen tests, la mayoría en proyectos, horas y `quoter`. No hay un workflow que los ejecute.
 
 ## Documentación existente
 
+- [Comprobantes del exterior en el TXT de compras](../calyx_l10n_ar_import_services/README.md)
 - [Clasificación de documentos de empleados](../dms_employee_classification/README.md)
 - [Complejidad automática del cotizador](../quoter/docs/complejidad_automatica/README.md)
 - [Visibilidad de horas por rol](../pgk_project_hours_visibility/README.md)
@@ -153,6 +155,6 @@ Diferencias respecto de `15.0` al 30/12/2026:
 
 ## Por verificar
 
-- Addons instalados en cada ambiente, incluidos los cinco Enterprise.
+- Addons instalados en staging y test, incluidos los cinco Enterprise.
 - Integraciones y tareas programadas activas en cada ambiente.
-- `addons_path` real de cada servidor: el `odoo.conf` del repo está incompleto.
+- `addons_path` real de cada servidor: el `odoo.conf` del repo es solo una referencia.

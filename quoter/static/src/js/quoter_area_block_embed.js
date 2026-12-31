@@ -974,6 +974,42 @@ odoo.define("quoter.area_block_embed", function (require) {
     });
 
     FormController.include({
+        /**
+         * Un botón del pedido (p. ej. «Enviar a aprobación») guarda antes de ejecutarse, y ese
+         * guardado sigue aunque la pestaña de área tenga campos inválidos (se omite el bloque).
+         * La acción corría entonces con los datos viejos del bloque: si la pestaña tiene cambios
+         * sin guardar que no pasan la validación, se avisa y no se ejecuta.
+         */
+        _onButtonClicked: function (ev) {
+            const attrs = ev.data && ev.data.attrs;
+            const record = ev.data && ev.data.record;
+            if (
+                this.modelName === "sale.order" &&
+                this.renderer &&
+                this.renderer.el &&
+                attrs &&
+                !attrs.special &&
+                record &&
+                record.model === "sale.order"
+            ) {
+                const $wrap = $(this.renderer.el).find(".o_quoter_area_blocks_embed");
+                const fieldW = findQuoterAreaBlockField(this.renderer, $wrap);
+                const embedForm = fieldW && fieldW.__quoterEmbedForm;
+                if (
+                    embedForm &&
+                    embedForm.mode !== "readonly" &&
+                    typeof embedForm.canBeSaved === "function" &&
+                    typeof fieldW._quoterEmbeddedHasUnsavedChanges === "function" &&
+                    fieldW._quoterEmbeddedHasUnsavedChanges(embedForm) &&
+                    !embedForm.canBeSaved(embedForm.handle)
+                ) {
+                    // canBeSaved ya muestra el aviso «Campos inválidos» y marca los campos.
+                    ev.stopPropagation();
+                    return;
+                }
+            }
+            return this._super.apply(this, arguments);
+        },
         _setMode: function (mode, recordID) {
             const res = this._super.apply(this, arguments);
             if (this.modelName === "sale.order") {

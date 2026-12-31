@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_quoter_task_hours_move_wizard_form" model="ir.ui.view">
+        <field name="name">quoter.task.hours.move.wizard.form</field>
+        <field name="model">quoter.task.hours.move.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Mover horas entre mis tareas">
+                <field name="is_pm" invisible="1"/>
+                <p class="text-muted" attrs="{'invisible': [('is_pm', '=', False)]}">
+                    Como PM, redistribuye horas planificadas entre las tareas de distintos
+                    colaboradores de la misma Tarea Padre, sin aprobación: el total del
+                    servicio no cambia. No se pueden tomar horas de una tarea Finalizada ni
+                    más de las que tiene sin consumir.
+                </p>
+                <p class="text-muted" attrs="{'invisible': [('is_pm', '=', True)]}">
+                    Mueve horas planificadas entre sus tareas de la misma Tarea Padre, sin
+                    aprobación: el total del servicio no cambia. No se pueden tomar horas de
+                    una tarea Finalizada ni más de las que tiene sin consumir.
+                </p>
+                <group>
+                    <group string="Origen">
+                        <field name="source_task_id" readonly="1" force_save="1"/>
+                        <field name="source_planned_hours" widget="float_time"/>
+                        <field name="source_effective_hours" widget="float_time"/>
+                    </group>
+                    <group string="Destino">
+                        <field name="allowed_target_ids" invisible="1"/>
+                        <field name="target_task_id" options="{'no_create': True, 'no_open': True}"/>
+                        <field name="target_planned_hours" widget="float_time"/>
+                    </group>
+                </group>
+                <group>
+                    <field name="hours" widget="float_time"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Mover horas"
+                            class="btn-primary"/>
+                    <button string="Cancelar" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="project_task_hours_request_wizard_form_quoter" model="ir.ui.view">
+        <field name="name">project.task.hours.request.wizard.form.quoter</field>
+        <field name="model">project.task.hours.request.wizard</field>
+        <field name="inherit_id" ref="project_hours_request.project_task_hours_request_wizard_form"/>
+        <field name="arch" type="xml">
+            <field name="segment" position="attributes">
+                <attribute name="attrs">{'invisible': [('quoter_service_task', '=', True)]}</attribute>
+            </field>
+            <field name="current_hours_cap" position="attributes">
+                <attribute name="attrs">{'invisible': [('quoter_service_task', '=', True)]}</attribute>
+            </field>
+            <field name="current_hours_cap" position="after">
+                <field name="quoter_service_task" invisible="1"/>
+                <field name="quoter_task_planned_hours" widget="float_time"
+                       attrs="{'invisible': [('quoter_service_task', '=', False)]}"/>
+            </field>
+        </field>
+    </record>
+</odoo>
