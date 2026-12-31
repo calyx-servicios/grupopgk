@@ -24,8 +24,6 @@ No hay despliegue automático: un push o un merge no actualiza los ambientes ni 
 
 Sirve de referencia para el `addons_path` e incluye todos los submódulos con addons.
 
-`aeroo/aeroo_reports` va antes que `ingadhoc/aeroo_reports`: los dos traen `report_aeroo` y producción usa el primero.
-
 ## Dependencias de Python
 
 `requirements.txt` tiene los paquetes de Python del proyecto, incluidas las dependencias de Odoo. Sirve para crear un entorno de desarrollo.
