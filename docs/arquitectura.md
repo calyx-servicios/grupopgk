@@ -4,13 +4,13 @@ Relevado sobre `calyx-servicios/grupopgk@15.0_staging`, commit `280b821`, el 30/
 
 ## Resumen
 
-Odoo 15.0 Community con 89 addons en la raíz del repo y 43 submódulos. El repo no incluye Docker ni scripts de inicialización. La puesta en marcha común está en el [README](../README.md).
+Odoo 15.0 Community con 89 addons en la raíz del repo y 42 submódulos. El repo no incluye Docker ni scripts de inicialización. La puesta en marcha común está en el [README](../README.md).
 
 | Capa | Origen | Uso principal |
 |---|---|---|
 | Base | Odoo 15.0 Community | Contabilidad, ventas, compras, proyectos, horas, RRHH y CRM |
 | Localización y pagos | `submodules/ingadhoc` (13) | Argentina, grupos de pago, retenciones y tipos de venta |
-| Comunidad | `submodules/OCA` (22) | Mesa de ayuda, DMS, firma, hojas de horas, reportes financieros |
+| Comunidad | `submodules/OCA` (21) | Mesa de ayuda, DMS, firma, hojas de horas, reportes financieros |
 | Calyx | `submodules/calyx-servicios` (7) | Analítica multicompañía, retenciones, suscripciones y addons de terceros |
 | Reportes | `submodules/aeroo` (1) | Aeroo Reports |
 | Propia | Raíz del repo | Personalizaciones de Grupo PGK y Calyx |
@@ -138,7 +138,7 @@ Diferencias respecto de `15.0` al 31/12/2026:
 
 | Rama | Addons solo en esa rama | Addons solo en `15.0` | Submódulos |
 |---|---|---|---|
-| `15.0_staging` | `calyx_l10n_ar_import_services`, `project_management_report_calyx`, `project_management_report_pgk`, `quoter_project` | `fix_helpdesk_mgmt_timesheet`, `subscription_package_view_fix` | 4 adicionales y 30 en otro commit |
+| `15.0_staging` | `calyx_l10n_ar_import_services`, `project_management_report_calyx`, `project_management_report_pgk`, `quoter_project` | `fix_helpdesk_mgmt_timesheet`, `subscription_package_view_fix` | 3 adicionales y 30 en otro commit |
 | `15.0_test` | `project_management_report_calyx`, `project_management_report_pgk` | `account_withholding_liquidity_fix`, `contacts_rrhh_filter` | `calyx-servicios/multi-company` en lugar de `ingadhoc/multi-company`; 2 en otro commit |
 
 ## Tests
