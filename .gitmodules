@@ -18,10 +18,6 @@
 	path = submodules/ingadhoc/account-payment
 	url = https://github.com/ingadhoc/account-payment.git
 	branch = 15.0
-[submodule "submodules/aeroo/aeroo_reports"]
-	path = submodules/aeroo/aeroo_reports
-	url = https://github.com/aeroo/aeroo_reports.git
-	branch = 15.0
 [submodule "submodules/ingadhoc/multi-company"]
 	path = submodules/ingadhoc/multi-company
 	url = https://github.com/ingadhoc/multi-company.git

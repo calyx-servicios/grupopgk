@@ -4,15 +4,14 @@ Relevado sobre `calyx-servicios/grupopgk@15.0_staging`, commit `280b821`, el 30/
 
 ## Resumen
 
-Odoo 15.0 Community con 89 addons en la raíz del repo y 42 submódulos. El repo no incluye Docker ni scripts de inicialización. La puesta en marcha común está en el [README](../README.md).
+Odoo 15.0 Community con 89 addons en la raíz del repo y 41 submódulos. El repo no incluye Docker ni scripts de inicialización. La puesta en marcha común está en el [README](../README.md).
 
 | Capa | Origen | Uso principal |
 |---|---|---|
 | Base | Odoo 15.0 Community | Contabilidad, ventas, compras, proyectos, horas, RRHH y CRM |
-| Localización y pagos | `submodules/ingadhoc` (13) | Argentina, grupos de pago, retenciones y tipos de venta |
+| Localización y pagos | `submodules/ingadhoc` (13) | Argentina, grupos de pago, retenciones, tipos de venta y reportes Aeroo |
 | Comunidad | `submodules/OCA` (21) | Mesa de ayuda, DMS, firma, hojas de horas, reportes financieros |
 | Calyx | `submodules/calyx-servicios` (7) | Analítica multicompañía, retenciones, suscripciones y addons de terceros |
-| Reportes | `submodules/aeroo` (1) | Aeroo Reports |
 | Propia | Raíz del repo | Personalizaciones de Grupo PGK y Calyx |
 
 `submodules/calyx-servicios/enterprise` contiene `account_accountant`, `account_reports`, `mail_enterprise`, `web_enterprise` y `web_mobile`, con licencia OEEL-1. Ningún addon propio los declara en `depends`. Su instalación por ambiente está sin verificar.
